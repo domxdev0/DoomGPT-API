@@ -7,8 +7,11 @@ sign-up. Text-based AI only — no image or voice endpoints.
 
 ## What's inside
 
-- **Landing + docs** — hero, quickstart (curl / JavaScript / Python),
-  models, pricing, FAQ, endpoint reference.
+- **Landing + docs** — hero, prominent beginner **How to use the DoomGPT
+  API** guide (nav link + `#/how-to-use` section: sign up → generate key →
+  copy-paste curl/JavaScript/Python examples → read the response → check
+  credits/models, plus error table and tips), models, pricing, FAQ, and
+  the full endpoint reference under Docs.
 - **Auth** — email/password signup & login (PBKDF2-HMAC-SHA256, 100k
   iterations, per-user salt; session cookie HttpOnly/Secure/SameSite=Lax,
   only the token hash stored; generic errors; auth rate limiting; CSRF
@@ -42,7 +45,7 @@ never exposed in the frontend, docs, or API responses, so API keys and
 credits remain the gate.
 
 - `UPSTREAM_BASE_URL` (wrangler `[vars]`, default
-  `https://doomapi.2gpt.workers.dev`) — adapter POSTs `{messages}` to
+  `<owner upstream URL — see wrangler.toml [vars]>`) — adapter POSTs `{messages}` to
   `{UPSTREAM_BASE_URL}/` and parses `{response}`; developer messages and
   the response content pass through **as-is** (no injected system prompt,
   no persona filtering — the owner manages the upstream prompt).
