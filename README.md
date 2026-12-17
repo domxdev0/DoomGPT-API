@@ -1,0 +1,85 @@
+# DoomGPT API
+
+Text-AI developer API platform (Grok-API style): developers sign up,
+generate an API key (`sk-doom-…`), and call an OpenAI-compatible chat
+completions endpoint from their own apps. Red + black design, prominent
+sign-up. Text-based AI only — no image or voice endpoints.
+
+## What's inside
+
+- **Landing + docs** — hero, quickstart (curl / JavaScript / Python),
+  models, pricing, FAQ, endpoint reference.
+- **Auth** — email/password signup & login (PBKDF2-HMAC-SHA256, 100k
+  iterations, per-user salt; session cookie HttpOnly/Secure/SameSite=Lax,
+  only the token hash stored; generic errors; auth rate limiting; CSRF
+  origin checks). No email verification or password reset yet.
+- **Developer console** — credits balance, usage totals, recent request
+  log (no prompt content stored), API key management (generate with
+  one-time secret display, only SHA-256 hash stored, revoke, last-used),
+  and a playground.
+- **Public API** (Bearer `sk-doom-…`, CORS enabled, OpenAI-style errors):
+  - `POST /v1/chat/completions` — `{model, messages, temperature?,
+    max_tokens?}` → OpenAI-shaped completion + `usage`. Non-streaming;
+    `stream:true` returns 400 `stream_not_supported`.
+  - `GET /v1/models` — `doomgpt-1`, `doomgpt-1-mini`.
+  - `GET /v1/usage` — credits remaining + totals for the key's account.
+- **Credits** — 100 free credits on signup; 1 credit = 1,000 total tokens,
+  minimum 1 credit per successful request; charged only on success
+  (upstream failure/timeout = no charge); balance never negative;
+  402 when out of credits. Paid pricing: $0.01/credit
+  ($10 per 1,000 credits / 1M tokens) — **checkout coming soon**, nothing
+  charges yet.
+- **Limits** — 20 requests/minute per API key; max 50 messages; max
+  32,000 message chars; `max_tokens` default 512, max 2,048;
+  temperature 0–2 (accepted/validated; effect depends on the upstream
+  model). `doomgpt-1-mini` currently routes to the same upstream engine
+  as `doomgpt-1`.
+
+## Upstream (owner configuration)
+
+The platform calls the owner's upstream text API server-side; its URL is
+never exposed in the frontend, docs, or API responses, so API keys and
+credits remain the gate.
+
+- `UPSTREAM_BASE_URL` (wrangler `[vars]`, default
+  `https://doomapi.2gpt.workers.dev`) — adapter POSTs `{messages}` to
+  `{UPSTREAM_BASE_URL}/` and parses `{response}`; developer messages and
+  the response content pass through **as-is** (no injected system prompt,
+  no persona filtering — the owner manages the upstream prompt).
+  60s timeout; failure → 502 with no credit charge. Token usage is
+  estimated from text length (upstream returns none).
+- `UPSTREAM_API_KEY` — optional **secret** (Cloudflare dashboard or
+  `wrangler pages secret put UPSTREAM_API_KEY`); sent as Bearer auth when
+  set. **Important:** the upstream is currently unauthenticated and
+  public — anyone who learns its URL can bypass DoomGPT API billing.
+  Add auth to the upstream worker and set this secret.
+- `UPSTREAM_BASE_URL=workers-ai` — config-only fallback using the
+  Workers AI binding instead of the owner's upstream.
+
+## Stack & deploy
+
+Single-page `index.html` + `_worker.js` (Cloudflare Pages advanced mode:
+`/api/*` and `/v1/*` in the worker, everything else via `env.ASSETS`) +
+D1 (`DB` binding) + Workers AI (`AI` binding, fallback only). No build
+step. Tables auto-create on first API use. `GET /api/health` reports
+version and binding presence.
+
+Deploy steps (not yet done):
+1. Create a GitHub repo and push these `deploy/` files to its root.
+2. Create the free D1 database `doomgpt-api-db`; put its id in
+   `wrangler.toml` replacing `REPLACE_WITH_D1_DATABASE_ID`.
+3. Create a Cloudflare Pages project `doomgpt-api` from the repo
+   (production branch `main`, no framework, no build command, output
+   directory = repo root). Bindings come from `wrangler.toml`
+   (D1 `DB`, Workers AI `AI`); add them in dashboard Settings → Bindings
+   if a git deploy doesn't apply them.
+4. Optionally set the `UPSTREAM_API_KEY` secret (see above).
+5. Verify `/api/health`, then signup → generate key →
+   `POST /v1/chat/completions` with the key.
+
+## Local tests
+
+From the project folder (parent of `deploy/`):
+`node --test tests/backend.test.mjs` — backend suite with a D1 stub on
+real SQLite and mocked upstream/AI. Frontend harness + mock server are in
+`tests/` (see `screenshots/TEST-NOTES.md`).

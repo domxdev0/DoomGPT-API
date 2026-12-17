@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoomGPT API — One API key. Powerful text AI for your app.</title>
+<meta name="description" content="DoomGPT API is a developer platform for text AI. Sign up, generate an API key, and call doomgpt-1 from your app with an OpenAI-compatible endpoint. Start with 100 free credits.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DoomGPT API">
+<meta property="og:title" content="DoomGPT API — Powerful text AI for your app">
+<meta property="og:description" content="One API key. OpenAI-compatible chat completions, simple credit pricing, and 100 free credits to start.">
+<meta property="og:image" content="/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DoomGPT API — Powerful text AI for your app">
+<meta name="twitter:description" content="One API key. OpenAI-compatible chat completions, simple credit pricing, and 100 free credits to start.">
+<meta name="twitter:image" content="/og.png">
+<meta name="theme-color" content="#050505">
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+:root{
+  --bg:#050505; --bg2:#0a0a0c; --panel:#101013; --panel2:#15151a; --panel3:#1b1b21;
+  --border:#26262e; --border2:#35353f;
+  --text:#f4f4f5; --body:#d9d9de; --muted:#a7a7b3; --faint:#8b8b98;
+  --red:#ff3b3b; --red-bright:#ff5c5c; --red-deep:#e50914; --red-dark:#8f060d;
+  --grad:linear-gradient(135deg,#b00610 0%,#e50914 55%,#ff3b3b 100%);
+  --green:#3ddc84; --amber:#ffb224; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --radius:14px; --max:1180px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--body);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--red-bright);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+:focus-visible{outline:2px solid var(--red-bright);outline-offset:2px;border-radius:4px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+.mono{font-family:var(--mono)}
+/* ---------- nav ---------- */
+header{position:sticky;top:0;z-index:60;background:rgba(5,5,5,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.nav{display:flex;align-items:center;gap:28px;min-height:64px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.logo{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:800;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
+.logo:hover{text-decoration:none}
+.logo-mark{width:34px;height:34px;border-radius:9px;background:var(--grad);display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--mono);font-weight:700;font-size:15px;box-shadow:0 4px 18px rgba(229,9,20,.45);flex:none}
+.logo .api-tag{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.12em;color:#fff;background:#26262e;border:1px solid var(--border2);padding:2px 7px;border-radius:6px}
+.nav-links{display:flex;gap:4px;align-items:center}
+.nav-links a{color:var(--muted);font-size:14.5px;font-weight:550;padding:7px 12px;border-radius:8px}
+.nav-links a:hover{color:var(--text);text-decoration:none;background:var(--panel2)}
+.nav-links a.active{color:var(--text);background:var(--panel2)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:10px;
+  font-size:15px;font-weight:650;padding:11px 22px;color:var(--text);background:var(--panel3);transition:transform .12s,box-shadow .12s,background .12s;white-space:nowrap}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:0 6px 24px rgba(229,9,20,.38)}
+.btn-primary:hover{box-shadow:0 8px 32px rgba(229,9,20,.55)}
+.btn-ghost{background:transparent;border-color:var(--border2);color:var(--text)}
+.btn-ghost:hover{background:var(--panel2)}
+.btn-sm{padding:8px 16px;font-size:14px;border-radius:9px}
+.btn[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+.credits-pill{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:13px;font-weight:650;color:var(--text);
+  background:var(--panel2);border:1px solid var(--border2);border-radius:999px;padding:6px 13px}
+.credits-pill .dot{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
+.user-chip{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--muted)}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--grad);color:#fff;font-weight:750;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.user-email{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ---------- hero ---------- */
+.hero{position:relative;padding:84px 0 72px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(720px 420px at 78% -10%,rgba(229,9,20,.28),transparent 65%),
+             radial-gradient(560px 380px at 8% 110%,rgba(229,9,20,.14),transparent 65%)}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:56px 56px;mask-image:radial-gradient(900px 520px at 50% 0%,#000 30%,transparent 78%)}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:52px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;
+  color:#ffb3b3;background:rgba(229,9,20,.12);border:1px solid rgba(255,59,59,.4);border-radius:999px;padding:5px 13px;margin-bottom:22px}
+h1{color:var(--text);font-size:clamp(38px,5.2vw,60px);line-height:1.06;letter-spacing:-.03em;font-weight:820}
+h1 .grad-text{background:linear-gradient(92deg,#ff5c5c,#e50914 60%,#ff3b3b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{font-size:18.5px;color:var(--muted);margin:22px 0 30px;max-width:540px}
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn-lg{padding:14px 28px;font-size:16px;border-radius:12px}
+.hero-note{margin-top:18px;font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hero-note b{color:var(--text)}
+.hero-note .tick{color:var(--red-bright);font-weight:800}
+.code-window{background:#0b0b0e;border:1px solid var(--border2);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.65),0 0 0 1px rgba(255,59,59,.06),0 18px 60px rgba(229,9,20,.14);min-width:0}
+.code-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
+.code-head .dots{display:flex;gap:6px;margin-right:8px}
+.code-head .dots i{width:11px;height:11px;border-radius:50%;background:#33333d;display:block}
+.code-head .dots i:first-child{background:var(--red-deep)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{background:transparent;border:1px solid transparent;color:var(--muted);font-family:var(--mono);font-size:13px;font-weight:600;padding:5px 12px;border-radius:8px}
+.tab:hover{color:var(--text)}
+.tab.active{color:#fff;background:rgba(229,9,20,.18);border-color:rgba(255,59,59,.45)}
+.copy-btn{margin-left:auto;background:var(--panel3);border:1px solid var(--border2);color:var(--body);font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:8px;white-space:nowrap}
+.copy-btn:hover{color:#fff;border-color:var(--red)}
+pre.code{padding:20px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;color:#e6e6eb;min-height:300px}
+pre.code .k{color:#ff7a7a} pre.code .s{color:#ffc4a3} pre.code .c{color:#7d7d8c} pre.code .f{color:#fff;font-weight:650} pre.code .n{color:#ffb3b3}
+.code-foot{padding:13px 20px;border-top:1px solid var(--border);background:var(--panel);font-family:var(--mono);font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.code-foot .ok{color:var(--green);font-weight:700}
+.strip{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2)}
+.strip-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:26px 24px}
+.strip-item{text-align:center}
+.strip-item .big{color:var(--text);font-size:24px;font-weight:800;letter-spacing:-.02em}
+.strip-item .big span{color:var(--red-bright)}
+.strip-item .small{color:var(--muted);font-size:13.5px;margin-top:2px}
+/* ---------- sections ---------- */
+section.block{padding:80px 0}
+section.block.alt{background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.kicker{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--red-bright);margin-bottom:12px}
+h2{color:var(--text);font-size:clamp(28px,3.6vw,40px);letter-spacing:-.025em;line-height:1.15;font-weight:800}
+.section-sub{color:var(--muted);font-size:17px;margin-top:14px;max-width:640px}
+.cards{display:grid;gap:20px;margin-top:44px}
+.cards-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cards-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:28px;min-width:0}
+.card:hover{border-color:var(--border2)}
+.card.featured{border-color:rgba(255,59,59,.55);background:linear-gradient(180deg,rgba(229,9,20,.09),var(--panel) 55%);box-shadow:0 16px 48px rgba(229,9,20,.14)}
+.model-name{font-family:var(--mono);color:var(--text);font-size:21px;font-weight:700;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--grad);padding:3px 9px;border-radius:999px}
+.badge.grey{background:#26262e;border:1px solid var(--border2);color:var(--muted)}
+.card p{color:var(--muted);margin-top:12px;font-size:15.5px}
+.spec-list{margin-top:20px;border-top:1px solid var(--border)}
+.spec-list div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--border);font-size:14.5px}
+.spec-list dt{color:var(--muted)} .spec-list dd{color:var(--text);font-weight:620;text-align:right;font-family:var(--mono);font-size:13.5px}
+.step-num{width:42px;height:42px;border-radius:12px;background:rgba(229,9,20,.14);border:1px solid rgba(255,59,59,.45);color:#ffb3b3;
+  font-family:var(--mono);font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+.card h3{color:var(--text);font-size:19px;letter-spacing:-.01em}
+.price-big{color:var(--text);font-size:46px;font-weight:820;letter-spacing:-.03em;margin-top:14px}
+.price-big small{font-size:16px;color:var(--muted);font-weight:550;letter-spacing:0}
+.check-list{list-style:none;margin-top:20px;display:grid;gap:11px;font-size:15px;color:var(--body)}
+.check-list li{padding-left:28px;position:relative}
+.check-list li::before{content:"✓";position:absolute;left:0;color:var(--red-bright);font-weight:800}
+.card .btn{margin-top:26px;width:100%}
+.soon-note{margin-top:14px;font-size:13.5px;color:var(--amber);background:rgba(255,178,36,.08);border:1px solid rgba(255,178,36,.35);border-radius:10px;padding:10px 14px}
+.faq{margin-top:40px;display:grid;gap:12px;max-width:820px}
+details{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:0 22px}
+summary{color:var(--text);font-weight:650;font-size:16.5px;padding:19px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--red-bright);font-size:22px;line-height:1;font-weight:700}
+details[open] summary::after{content:"–"}
+details p{color:var(--muted);padding:0 0 20px;font-size:15.5px;max-width:700px}
+details code,p code,li code,td code{font-family:var(--mono);font-size:.88em;background:var(--panel3);border:1px solid var(--border);padding:1px 6px;border-radius:6px;color:#ffb3b3;white-space:nowrap}
+.cta-band{position:relative;overflow:hidden;border:1px solid rgba(255,59,59,.45);border-radius:20px;padding:56px 40px;text-align:center;
+  background:radial-gradient(640px 300px at 50% -40%,rgba(229,9,20,.4),transparent 70%),var(--panel)}
+.cta-band h2{margin-bottom:14px}
+.cta-band p{color:var(--muted);max-width:520px;margin:0 auto 28px;font-size:17px}
+footer{border-top:1px solid var(--border);padding:44px 0 54px;background:var(--bg2)}
+.footer-grid{display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start}
+.footer-grid nav{display:flex;gap:22px;flex-wrap:wrap;margin-left:auto}
+.footer-grid nav a{color:var(--muted);font-size:14.5px}
+.footer-note{color:var(--faint);font-size:13.5px;margin-top:26px;max-width:720px}
+/* ---------- app pages ---------- */
+.page{padding:48px 0 88px;min-height:70vh}
+.page-head{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:30px}
+.page-head h1{font-size:clamp(30px,4vw,42px)}
+.page-head .sub{color:var(--muted);margin-top:8px;font-size:16px}
+.page-head .spacer{margin-left:auto}
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:30px;border-bottom:1px solid var(--border);padding-bottom:14px}
+.subnav a{color:var(--muted);font-weight:600;font-size:14.5px;padding:8px 15px;border-radius:9px}
+.subnav a:hover{color:var(--text);text-decoration:none;background:var(--panel2)}
+.subnav a.active{color:#fff;background:rgba(229,9,20,.2);border:1px solid rgba(255,59,59,.45);padding:7px 14px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:22px}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:24px;min-width:0}
+.stat.hero-stat{grid-column:span 1;border-color:rgba(255,59,59,.55);background:linear-gradient(160deg,rgba(229,9,20,.16),var(--panel) 60%)}
+.stat .label{font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.stat .value{color:var(--text);font-size:40px;font-weight:820;letter-spacing:-.03em;line-height:1.15;margin-top:8px}
+.stat .value small{font-size:15px;color:var(--muted);font-weight:600}
+.stat .hint{color:var(--muted);font-size:13.5px;margin-top:6px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:26px;margin-bottom:22px;min-width:0}
+.panel h2{font-size:20px;margin-bottom:6px}
+.panel .panel-sub{color:var(--muted);font-size:14.5px;margin-bottom:18px}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px}
+th{text-align:left;font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+  padding:10px 12px;border-bottom:1px solid var(--border2);white-space:nowrap}
+td{padding:13px 12px;border-bottom:1px solid var(--border);color:var(--body);white-space:nowrap;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+td.mono,th.mono{font-family:var(--mono);font-size:13px}
+.status{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.status.ok{color:#7bf0ae;background:rgba(61,220,132,.12);border:1px solid rgba(61,220,132,.4)}
+.status.err{color:#ffb3b3;background:rgba(229,9,20,.14);border:1px solid rgba(255,59,59,.45)}
+.status.grey{color:var(--muted);background:var(--panel3);border:1px solid var(--border2)}
+.empty{text-align:center;padding:48px 24px;color:var(--muted)}
+.empty .empty-mark{width:52px;height:52px;margin:0 auto 16px;border-radius:14px;background:rgba(229,9,20,.12);border:1px solid rgba(255,59,59,.4);
+  display:flex;align-items:center;justify-content:center;color:#ffb3b3;font-family:var(--mono);font-size:20px;font-weight:800}
+.empty h3{color:var(--text);font-size:18px;margin-bottom:8px}
+.empty p{max-width:440px;margin:0 auto 20px;font-size:15px}
+.guest-gate{max-width:620px;margin:40px auto;text-align:center;padding:56px 36px}
+.guest-gate h2{font-size:30px;margin-bottom:12px}
+.guest-gate p{color:var(--muted);margin-bottom:26px}
+.guest-gate .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+/* forms */
+.field{margin-bottom:16px}
+.field label{display:block;color:var(--text);font-size:14px;font-weight:620;margin-bottom:7px}
+.field .hint{color:var(--muted);font-size:13px;margin-top:6px}
+.input,select.input,textarea.input{width:100%;background:#0b0b0e;border:1px solid var(--border2);border-radius:10px;color:var(--text);
+  font-size:15px;padding:12px 14px;transition:border-color .12s}
+.input:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(229,9,20,.25)}
+textarea.input{resize:vertical;min-height:96px;line-height:1.55}
+.form-row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.form-row .field{flex:1 1 240px;margin-bottom:0}
+.alert{border-radius:10px;padding:12px 16px;font-size:14.5px;margin-bottom:16px;display:none}
+.alert.show{display:block}
+.alert.error{color:#ffc9c9;background:rgba(229,9,20,.13);border:1px solid rgba(255,59,59,.5)}
+.alert.warn{color:#ffd9a0;background:rgba(255,178,36,.09);border:1px solid rgba(255,178,36,.4)}
+.alert.info{color:var(--body);background:var(--panel2);border:1px solid var(--border2)}
+.btn-danger{background:transparent;border:1px solid rgba(255,59,59,.55);color:#ff8a8a}
+.btn-danger:hover{background:rgba(229,9,20,.14)}
+/* playground */
+.pg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.pg-controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+input[type=range]{width:100%;accent-color:var(--red-deep);margin-top:8px}
+.reply-box{background:#0b0b0e;border:1px solid var(--border);border-radius:12px;padding:20px;min-height:220px}
+.reply-box .who{font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--red-bright);margin-bottom:10px}
+.reply-text{color:var(--text);font-size:16px;white-space:pre-wrap;word-break:break-word}
+.reply-placeholder{color:var(--faint);font-size:15px}
+.usage-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.usage-chip{font-family:var(--mono);font-size:12.5px;color:var(--body);background:var(--panel2);border:1px solid var(--border2);border-radius:999px;padding:5px 12px}
+.usage-chip b{color:#ffb3b3}
+/* docs */
+.docs-grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:44px;align-items:start}
+.docs-side{position:sticky;top:92px;display:grid;gap:2px}
+.docs-side a{color:var(--muted);font-size:14.5px;font-weight:550;padding:7px 12px;border-radius:8px}
+.docs-side a:hover{color:var(--text);background:var(--panel2);text-decoration:none}
+.docs-main{min-width:0}
+.docs-main h2{font-size:27px;margin:44px 0 12px}
+.docs-main h2:first-child{margin-top:0}
+.docs-main h3{color:var(--text);font-size:18px;margin:28px 0 10px}
+.docs-main p{color:var(--muted);margin-bottom:14px;font-size:15.5px;max-width:760px}
+.docs-main ul{color:var(--muted);margin:0 0 16px 20px;font-size:15.5px;display:grid;gap:7px;max-width:740px}
+.endpoint{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#0b0b0e;border:1px solid var(--border2);border-radius:11px;padding:13px 16px;margin:14px 0;font-family:var(--mono);font-size:14.5px;color:var(--text);overflow-x:auto;white-space:nowrap}
+.method{font-weight:800;font-size:12px;letter-spacing:.06em;padding:3px 9px;border-radius:6px;color:#fff;background:var(--grad);flex:none}
+.method.get{background:#26262e;border:1px solid var(--border2);color:#ffb3b3}
+.docs-main pre.code{min-height:0;border:1px solid var(--border);border-radius:12px;background:#0b0b0e;margin:14px 0 20px;font-size:13px}
+.docs-main table{min-width:520px}
+/* modal + toast */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-backdrop.open{display:flex}
+.modal{width:100%;max-width:440px;background:var(--panel);border:1px solid var(--border2);border-radius:18px;padding:34px 32px;box-shadow:0 40px 100px rgba(0,0,0,.7),0 0 60px rgba(229,9,20,.15);max-height:92vh;overflow-y:auto}
+.modal.wide{max-width:560px}
+.modal .logo{margin-bottom:20px}
+.modal h2{font-size:25px;margin-bottom:8px}
+.modal .modal-sub{color:var(--muted);font-size:15px;margin-bottom:22px}
+.auth-toggle{display:grid;grid-template-columns:1fr 1fr;background:#0b0b0e;border:1px solid var(--border);border-radius:11px;padding:4px;margin-bottom:22px}
+.auth-toggle button{background:transparent;border:none;color:var(--muted);font-weight:650;font-size:14.5px;padding:9px;border-radius:8px}
+.auth-toggle button.active{background:var(--grad);color:#fff}
+.modal .btn{width:100%;margin-top:4px}
+#secretBackdrop .secret-box .btn{width:auto;flex:none;margin-top:0}
+.modal .fineprint{color:var(--faint);font-size:13px;margin-top:18px;text-align:center;line-height:1.55}
+.modal-close{float:right;background:var(--panel3);border:1px solid var(--border2);color:var(--body);width:32px;height:32px;border-radius:9px;font-size:16px;line-height:1}
+.secret-box{display:flex;gap:10px;align-items:stretch;margin:16px 0}
+.secret-value{flex:1;min-width:0;background:#0b0b0e;border:1px solid rgba(255,59,59,.55);border-radius:11px;padding:14px 16px;
+  font-family:var(--mono);font-size:13.5px;color:#ffb3b3;word-break:break-all;display:flex;align-items:center}
+#toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,80px);background:var(--panel3);border:1px solid var(--border2);color:var(--text);
+  font-size:14.5px;font-weight:600;padding:13px 22px;border-radius:12px;z-index:200;transition:transform .25s;box-shadow:0 18px 50px rgba(0,0,0,.6);max-width:calc(100vw - 40px);text-align:center}
+#toast.show{transform:translate(-50%,0)}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* ---------- responsive ---------- */
+@media(max-width:980px){
+  .hero-grid{grid-template-columns:minmax(0,1fr);gap:40px}
+  .cards-3{grid-template-columns:minmax(0,1fr)}
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pg-grid{grid-template-columns:minmax(0,1fr)}
+  .docs-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .docs-side{position:static;display:flex;flex-wrap:wrap;margin-bottom:10px}
+  .strip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+  .wrap{padding:0 18px}
+  .nav{gap:12px}
+  .nav-links{order:3;width:100%;overflow-x:auto;padding-bottom:4px}
+  .nav-links a{padding:6px 10px;font-size:14px;white-space:nowrap}
+  .user-email{display:none}
+  .hero{padding:52px 0 56px}
+  section.block{padding:56px 0}
+  .cards-2{grid-template-columns:minmax(0,1fr)}
+  .stat-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  .stat .value{font-size:32px}
+  .pg-controls{grid-template-columns:minmax(0,1fr)}
+  .cta-band{padding:40px 22px}
+  .modal{padding:28px 22px}
+  pre.code{font-size:12.5px;padding:16px;min-height:0}
+  .btn-lg{padding:13px 22px}
+  .hero-ctas .btn{flex:1 1 auto}
+  .guest-gate{padding:40px 22px}
+  .panel{padding:20px}
+  .tab{padding:5px 8px;font-size:12.5px}
+  .code-head{padding:10px 12px;gap:6px}
+  .code-head .dots{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#/" aria-label="DoomGPT API home">
+      <span class="logo-mark" aria-hidden="true">&gt;_</span>
+      <span>DoomGPT</span><span class="api-tag">API</span>
+    </a>
+    <nav class="nav-links" id="navLinks" aria-label="Main">
+      <a href="#/docs" data-route="/docs">Docs</a>
+      <a href="#/pricing" data-route="/pricing">Pricing</a>
+      <a href="#/playground" data-route="/playground">Playground</a>
+      <a href="#/console" data-route="/console">Console</a>
+    </nav>
+    <div class="nav-right" id="navRight"></div>
+  </div>
+</header>
+<main id="app"></main>
+
+<div class="modal-backdrop" id="authBackdrop" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal">
+    <button class="modal-close" id="authClose" aria-label="Close">&times;</button>
+    <div class="logo"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></div>
+    <h2 id="authTitle">Create your account</h2>
+    <p class="modal-sub" id="authSub">Start with <b style="color:var(--text)">100 free credits</b> — enough for roughly 100,000 tokens. No card required.</p>
+    <div class="auth-toggle" role="tablist">
+      <button type="button" id="tabSignup" class="active">Sign up</button>
+      <button type="button" id="tabLogin">Log in</button>
+    </div>
+    <div class="alert error" id="authError" role="alert"></div>
+    <form id="authForm" novalidate>
+      <div class="field">
+        <label for="authEmail">Email</label>
+        <input class="input" id="authEmail" type="email" autocomplete="email" placeholder="you@company.com" required>
+      </div>
+      <div class="field">
+        <label for="authPassword">Password</label>
+        <input class="input" id="authPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" required>
+        <p class="hint" id="authPassHint">Use at least 8 characters.</p>
+      </div>
+      <button class="btn btn-primary btn-lg" type="submit" id="authSubmit">Sign up — get 100 free credits</button>
+    </form>
+    <p class="fineprint">Heads up: there is no email verification or password reset yet, so double-check your email and keep your password somewhere safe.</p>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="secretBackdrop" role="dialog" aria-modal="true" aria-labelledby="secretTitle">
+  <div class="modal wide">
+    <button class="modal-close" id="secretClose" aria-label="Close">&times;</button>
+    <h2 id="secretTitle">Your API key is ready</h2>
+    <p class="modal-sub">Copy it now and store it somewhere safe, like an environment variable or a secrets manager.</p>
+    <div class="alert warn show"><b>You won't see it again.</b> For security, we only store a hash of this key. If you lose it, revoke it and generate a new one.</div>
+    <div class="secret-box">
+      <div class="secret-value" id="secretValue"></div>
+      <button class="btn btn-primary" id="copySecretBtn" type="button">Copy</button>
+    </div>
+    <p class="hint" style="color:var(--muted);font-size:13.5px;margin-bottom:18px">Use it as a Bearer token: <code class="mono" style="color:#ffb3b3">Authorization: Bearer sk-doom-…</code></p>
+    <button class="btn btn-ghost" id="secretDoneBtn" type="button">I've saved my key</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+var state = { user: null, route: "/", codeTab: "curl" };
+var app = document.getElementById("app");
+
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function fmt(n){ return Number(n || 0).toLocaleString("en-US"); }
+function fmtDate(iso){
+  if(!iso) return "Never";
+  var d = new Date(iso); if(isNaN(d)) return String(iso);
+  return d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}) + ", " +
+         d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+}
+var toastTimer = null;
+function toast(msg){
+  var t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3200);
+}
+function copyText(text, label){
+  function done(){ toast((label || "Copied") + " to clipboard."); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea"); ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta);
+    ta.select(); try{ document.execCommand("copy"); done(); }catch(e){ toast("Copy failed — select and copy manually."); }
+    document.body.removeChild(ta);
+  }
+}
+async function api(path, opts){
+  opts = opts || {};
+  var res = await fetch(path, {
+    method: opts.method || "GET",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  var data = null;
+  try{ data = await res.json(); }catch(e){}
+  if(!res.ok){
+    var msg = (data && (data.error && data.error.message || data.error)) || ("Request failed (" + res.status + ").");
+    var err = new Error(typeof msg === "string" ? msg : "Request failed (" + res.status + ").");
+    err.status = res.status; err.code = data && (data.code || (data.error && data.error.code));
+    throw err;
+  }
+  return data;
+}
+function friendlyError(e){
+  if(e && e.status === 401) return "Your session has expired. Please log in again.";
+  if(e && e.status === 402) return "You're out of credits. Top-ups are coming soon — your free credits refresh only with a new account for now.";
+  if(e && e.status === 429) return "Rate limit reached (20 requests per minute). Wait a few seconds and try again.";
+  return (e && e.message) || "Something went wrong. Please try again.";
+}
+
+/* ---------------- code samples ---------------- */
+var SAMPLES = {
+curl: {
+  plain: 'curl https://api.example.com/v1/chat/completions \\\n' +
+    '  -H "Authorization: Bearer sk-doom-YOUR_KEY" \\\n' +
+    '  -H "Content-Type: application/json" \\\n' +
+    '  -d \'{\n' +
+    '    "model": "doomgpt-1",\n' +
+    '    "messages": [\n' +
+    '      {"role": "user", "content": "Write a haiku about shipping code."}\n' +
+    '    ]\n' +
+    '  }\'',
+  html: '<span class="f">curl</span> <span class="s">https://api.example.com/v1/chat/completions</span> \\\n' +
+    '  -H <span class="s">"Authorization: Bearer sk-doom-YOUR_KEY"</span> \\\n' +
+    '  -H <span class="s">"Content-Type: application/json"</span> \\\n' +
+    '  -d <span class="s">\'{\n' +
+    '    "model": "doomgpt-1",\n' +
+    '    "messages": [\n' +
+    '      {"role": "user", "content": "Write a haiku about shipping code."}\n' +
+    '    ]\n' +
+    '  }\'</span>'
+},
+js: {
+  plain: 'const res = await fetch("https://api.example.com/v1/chat/completions", {\n' +
+    '  method: "POST",\n' +
+    '  headers: {\n' +
+    '    "Authorization": "Bearer " + process.env.DOOMGPT_API_KEY,\n' +
+    '    "Content-Type": "application/json"\n' +
+    '  },\n' +
+    '  body: JSON.stringify({\n' +
+    '    model: "doomgpt-1",\n' +
+    '    messages: [\n' +
+    '      { role: "user", content: "Write a haiku about shipping code." }\n' +
+    '    ]\n' +
+    '  })\n' +
+    '});\n\n' +
+    'const data = await res.json();\n' +
+    'console.log(data.choices[0].message.content);',
+  html: '<span class="k">const</span> res = <span class="k">await</span> <span class="f">fetch</span>(<span class="s">"https://api.example.com/v1/chat/completions"</span>, {\n' +
+    '  method: <span class="s">"POST"</span>,\n' +
+    '  headers: {\n' +
+    '    <span class="s">"Authorization"</span>: <span class="s">"Bearer "</span> + process.env.DOOMGPT_API_KEY,\n' +
+    '    <span class="s">"Content-Type"</span>: <span class="s">"application/json"</span>\n' +
+    '  },\n' +
+    '  body: JSON.<span class="f">stringify</span>({\n' +
+    '    model: <span class="s">"doomgpt-1"</span>,\n' +
+    '    messages: [\n' +
+    '      { role: <span class="s">"user"</span>, content: <span class="s">"Write a haiku about shipping code."</span> }\n' +
+    '    ]\n' +
+    '  })\n' +
+    '});\n\n' +
+    '<span class="k">const</span> data = <span class="k">await</span> res.<span class="f">json</span>();\n' +
+    'console.<span class="f">log</span>(data.choices[<span class="n">0</span>].message.content);'
+},
+python: {
+  plain: 'import os\nimport requests\n\n' +
+    'res = requests.post(\n' +
+    '    "https://api.example.com/v1/chat/completions",\n' +
+    '    headers={"Authorization": "Bearer " + os.environ["DOOMGPT_API_KEY"]},\n' +
+    '    json={\n' +
+    '        "model": "doomgpt-1",\n' +
+    '        "messages": [\n' +
+    '            {"role": "user", "content": "Write a haiku about shipping code."}\n' +
+    '        ],\n' +
+    '    },\n' +
+    ')\n\n' +
+    'print(res.json()["choices"][0]["message"]["content"])',
+  html: '<span class="k">import</span> os\n<span class="k">import</span> requests\n\n' +
+    'res = requests.<span class="f">post</span>(\n' +
+    '    <span class="s">"https://api.example.com/v1/chat/completions"</span>,\n' +
+    '    headers={<span class="s">"Authorization"</span>: <span class="s">"Bearer "</span> + os.environ[<span class="s">"DOOMGPT_API_KEY"</span>]},\n' +
+    '    json={\n' +
+    '        <span class="s">"model"</span>: <span class="s">"doomgpt-1"</span>,\n' +
+    '        <span class="s">"messages"</span>: [\n' +
+    '            {<span class="s">"role"</span>: <span class="s">"user"</span>, <span class="s">"content"</span>: <span class="s">"Write a haiku about shipping code."</span>}\n' +
+    '        ],\n' +
+    '    },\n' +
+    ')\n\n' +
+    '<span class="f">print</span>(res.<span class="f">json</span>()[<span class="s">"choices"</span>][<span class="n">0</span>][<span class="s">"message"</span>][<span class="s">"content"</span>])'
+}
+};
+function codeWindowHTML(){
+  var tabs = [["curl","curl"],["js","JavaScript"],["python","Python"]].map(function(t){
+    return '<button type="button" class="tab' + (state.codeTab === t[0] ? " active" : "") +
+      '" data-tab="' + t[0] + '">' + t[1] + "</button>";
+  }).join("");
+  return '<div class="code-window">' +
+    '<div class="code-head"><span class="dots"><i></i><i></i><i></i></span>' +
+    '<div class="tabs" role="tablist">' + tabs + "</div>" +
+    '<button type="button" class="copy-btn" id="copySampleBtn">Copy</button></div>' +
+    '<pre class="code" id="sampleCode">' + SAMPLES[state.codeTab].html.split("https://api.example.com").join(location.origin) + "</pre>" +
+    '<div class="code-foot"><span class="ok">200 OK</span><span>model: doomgpt-1</span><span>usage: 24 tokens · 1 credit</span></div>' +
+    "</div>";
+}
+function bindCodeTabs(){
+  var tabs = app.querySelectorAll("[data-tab]");
+  tabs.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      state.codeTab = btn.getAttribute("data-tab");
+      var holder = document.getElementById("codeWindowHolder");
+      if(holder){ holder.innerHTML = codeWindowHTML(); bindCodeTabs(); }
+    });
+  });
+  var copy = document.getElementById("copySampleBtn");
+  if(copy) copy.addEventListener("click", function(){ copyText(SAMPLES[state.codeTab].plain.split("https://api.example.com").join(location.origin), "Code sample copied"); });
+}
+
+/* ---------------- nav ---------------- */
+function renderNav(){
+  var right = document.getElementById("navRight");
+  if(state.user){
+    var initial = (state.user.email || "?").charAt(0).toUpperCase();
+    right.innerHTML =
+      '<span class="credits-pill" id="navCredits"><span class="dot"></span>' + fmt(state.user.credits) + " credits</span>" +
+      '<span class="user-chip"><span class="avatar">' + esc(initial) + '</span><span class="user-email">' + esc(state.user.email) + "</span></span>" +
+      '<button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button>';
+    document.getElementById("logoutBtn").addEventListener("click", async function(){
+      try{ await api("/api/auth/logout", { method: "POST", body: {} }); }catch(e){}
+      state.user = null; renderNav(); toast("Logged out. See you soon.");
+      location.hash = "#/"; render();
+    });
+  } else {
+    right.innerHTML =
+      '<button type="button" class="btn btn-ghost btn-sm" id="navLoginBtn">Log in</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" id="navSignupBtn">Sign up</button>';
+    document.getElementById("navLoginBtn").addEventListener("click", function(){ openAuth("login"); });
+    document.getElementById("navSignupBtn").addEventListener("click", function(){ openAuth("signup"); });
+  }
+  var links = document.querySelectorAll("#navLinks a");
+  links.forEach(function(a){
+    var r = a.getAttribute("data-route");
+    var active = state.route === r ||
+      (r === "/console" && (state.route === "/keys")) ||
+      (r === "/pricing" && state.route === "/pricing");
+    a.classList.toggle("active", !!active);
+  });
+}
+function updateCredits(n){
+  if(state.user && typeof n === "number"){ state.user.credits = n; renderNav(); }
+}
+
+/* ---------------- landing ---------------- */
+function footerHTML(){
+  return '<footer><div class="wrap">' +
+    '<div class="footer-grid">' +
+      '<a class="logo" href="#/"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></a>' +
+      '<nav><a href="#/docs">Docs</a><a href="#/pricing">Pricing</a><a href="#/playground">Playground</a><a href="#/console">Console</a><a href="#/keys">API keys</a></nav>' +
+    "</div>" +
+    '<p class="footer-note">DoomGPT API is a text-AI developer platform. Pricing is in USD. Paid checkout is coming soon — every new account starts with 100 free credits, no card required.</p>' +
+    "</div></footer>";
+}
+function landingHTML(){
+  var heroCta = state.user
+    ? '<a class="btn btn-primary btn-lg" href="#/keys">Generate an API key</a><a class="btn btn-ghost btn-lg" href="#/docs">Read the docs</a>'
+    : '<button type="button" class="btn btn-primary btn-lg" id="heroSignupBtn">Sign up free</button><a class="btn btn-ghost btn-lg" href="#/docs">Read the docs</a>';
+  return '' +
+  '<div class="hero"><div class="wrap hero-grid">' +
+    "<div>" +
+      '<span class="eyebrow">● Developer API · Text AI</span>' +
+      '<h1>One API key.<br><span class="grad-text">Powerful text AI</span><br>for your app.</h1>' +
+      '<p class="hero-sub">Add chat, writing, summarization, and reasoning to your product with a single OpenAI-compatible endpoint. Sign up, generate a key, and make your first call in minutes.</p>' +
+      '<div class="hero-ctas">' + heroCta + "</div>" +
+      '<p class="hero-note"><span><span class="tick">✓</span> <b>100 free credits</b> on signup</span><span><span class="tick">✓</span> No card required</span><span><span class="tick">✓</span> 1 credit = 1,000 tokens</span></p>' +
+    "</div>" +
+    '<div id="codeWindowHolder">' + codeWindowHTML() + "</div>" +
+  "</div></div>" +
+
+  '<div class="strip"><div class="wrap strip-grid">' +
+    '<div class="strip-item"><div class="big">100<span> free</span></div><div class="small">credits on every new account</div></div>' +
+    '<div class="strip-item"><div class="big">$0.01</div><div class="small">per credit · 1,000 tokens each</div></div>' +
+    '<div class="strip-item"><div class="big">2<span> models</span></div><div class="small">doomgpt-1 and doomgpt-1-mini</div></div>' +
+    '<div class="strip-item"><div class="big">20<span>/min</span></div><div class="small">requests per API key</div></div>' +
+  "</div></div>" +
+
+  '<section class="block" id="models"><div class="wrap">' +
+    '<p class="kicker">Models</p><h2>Two text models. One simple price.</h2>' +
+    '<p class="section-sub">Pick the flagship for quality or the mini for everyday tasks. Both speak the same chat-completions format, and both are billed the same way: 1 credit per 1,000 total tokens, minimum 1 credit per successful request.</p>' +
+    '<div class="cards cards-2">' +
+      '<div class="card featured"><div class="model-name">doomgpt-1 <span class="badge">Flagship</span></div>' +
+        "<p>Our most capable text model for chat assistants, content generation, code help, and multi-step reasoning in your product.</p>" +
+        '<dl class="spec-list">' +
+          "<div><dt>Best for</dt><dd>Quality-first features</dd></div>" +
+          "<div><dt>Max output</dt><dd>2,048 tokens</dd></div>" +
+          "<div><dt>Input</dt><dd>Up to 50 messages</dd></div>" +
+          "<div><dt>Price</dt><dd>1 credit / 1K tokens</dd></div>" +
+        "</dl></div>" +
+      '<div class="card"><div class="model-name">doomgpt-1-mini <span class="badge grey">Fast</span></div>' +
+        "<p>A compact tier for high-volume everyday work: classification, short replies, drafts, and summaries.</p>" +
+        '<dl class="spec-list">' +
+          "<div><dt>Best for</dt><dd>Speed &amp; volume</dd></div>" +
+          "<div><dt>Max output</dt><dd>2,048 tokens</dd></div>" +
+          "<div><dt>Input</dt><dd>Up to 50 messages</dd></div>" +
+          "<div><dt>Price</dt><dd>1 credit / 1K tokens</dd></div>" +
+        "</dl></div>" +
+    "</div></div></section>" +
+
+  '<section class="block alt" id="how"><div class="wrap">' +
+    '<p class="kicker">How it works</p><h2>From sign-up to first response in three steps</h2>' +
+    '<div class="cards cards-3">' +
+      '<div class="card"><div class="step-num">1</div><h3>Sign up</h3><p>Create a free account with your email and password. You get 100 credits instantly — no card, no waiting.</p></div>' +
+      '<div class="card"><div class="step-num">2</div><h3>Generate a key</h3><p>Create an API key in the console. It looks like <code>sk-doom-…</code> and is shown once, so store it like a password.</p></div>' +
+      '<div class="card"><div class="step-num">3</div><h3>Call the API</h3><p>POST to <code>/v1/chat/completions</code> with your key as a Bearer token. If you know the OpenAI format, you already know ours.</p></div>' +
+    "</div></div></section>" +
+
+  '<section class="block" id="pricing"><div class="wrap">' +
+    '<p class="kicker">Pricing</p><h2>Simple, usage-based pricing in USD</h2>' +
+    '<p class="section-sub">No seats, no tiers to decode. You pay for tokens: <b style="color:var(--text)">1 credit = 1,000 total tokens</b> (prompt + completion), with a minimum of 1 credit per successful request. Failed requests are never charged.</p>' +
+    '<div class="cards cards-2">' +
+      '<div class="card featured"><div class="model-name">Free <span class="badge">Start here</span></div>' +
+        '<div class="price-big">$0 <small>/ to start</small></div>' +
+        '<ul class="check-list"><li>100 free credits on signup (~100,000 tokens)</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li><li>Up to 10 active API keys</li><li>Playground and usage console</li><li>20 requests/minute per key</li></ul>' +
+        (state.user
+          ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
+          : '<button type="button" class="btn btn-primary" id="pricingSignupBtn">Sign up free</button>') +
+      "</div>" +
+      '<div class="card"><div class="model-name">Pay as you go</div>' +
+        '<div class="price-big">$0.01 <small>/ credit</small></div>' +
+        '<ul class="check-list"><li>$10 per 1,000 credits — that\'s 1M tokens</li><li>Same rate for both models</li><li>Credits charged only on success</li><li>Balance never goes negative</li><li>Top up when you need more</li></ul>' +
+        '<button type="button" class="btn btn-ghost" disabled>Checkout coming soon</button>' +
+        '<p class="soon-note">Paid checkout isn\'t live yet. Your 100 free credits work today, and we\'ll announce top-ups here when they open.</p>' +
+      "</div>" +
+    "</div></div></section>" +
+
+  '<section class="block alt" id="faq"><div class="wrap">' +
+    '<p class="kicker">FAQ</p><h2>Questions, answered plainly</h2>' +
+    '<div class="faq">' +
+      "<details><summary>How do credits work?</summary><p>1 credit covers 1,000 total tokens (your prompt plus the model's reply), with a minimum of 1 credit per successful request. A short chat reply usually costs 1 credit. If a request fails on our side, you are not charged, and your balance never goes negative.</p></details>" +
+      "<details><summary>Is streaming supported?</summary><p>Not yet. Sending <code>stream: true</code> returns a <code>400 stream_not_supported</code> error today. Responses come back as a single JSON completion. Streaming is on the roadmap.</p></details>" +
+      "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
+      "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
+      "<details><summary>Can I pay for more credits?</summary><p>Not quite yet — checkout is coming soon at $0.01 per credit ($10 per 1,000 credits / 1M tokens). Until then, every account starts with 100 free credits and no card is required.</p></details>" +
+      "<details><summary>Is the API OpenAI-compatible?</summary><p>Yes, for chat completions. <code>POST /v1/chat/completions</code> accepts the familiar <code>model</code> + <code>messages</code> shape and returns <code>choices[0].message.content</code> with a <code>usage</code> block, so existing client code needs only a new base URL, key, and model name.</p></details>" +
+    "</div></div></section>" +
+
+  '<section class="block"><div class="wrap"><div class="cta-band">' +
+    "<h2>Build something with text AI today</h2>" +
+    "<p>Sign up, grab your key, and make your first call with 100 free credits.</p>" +
+    (state.user
+      ? '<a class="btn btn-primary btn-lg" href="#/playground">Try the playground</a>'
+      : '<button type="button" class="btn btn-primary btn-lg" id="ctaSignupBtn">Sign up — it\'s free</button>') +
+  "</div></div></section>" +
+  footerHTML();
+}
+function bindLanding(){
+  bindCodeTabs();
+  ["heroSignupBtn","pricingSignupBtn","ctaSignupBtn"].forEach(function(id){
+    var b = document.getElementById(id);
+    if(b) b.addEventListener("click", function(){ openAuth("signup"); });
+  });
+}
+</script>
+<script>
+"use strict";
+/* ---------------- app pages ---------------- */
+function subnavHTML(active){
+  var items = [["/console","Overview"],["/keys","API keys"],["/playground","Playground"],["/docs","Docs"]];
+  return '<nav class="subnav" aria-label="Console">' + items.map(function(i){
+    return '<a href="#' + i[0] + '"' + (active === i[0] ? ' class="active"' : "") + ">" + i[1] + "</a>";
+  }).join("") + "</nav>";
+}
+function guestGateHTML(title, text){
+  return '<div class="wrap page"><div class="panel guest-gate">' +
+    '<div class="empty-mark" style="width:52px;height:52px;margin:0 auto 18px;border-radius:14px;background:rgba(229,9,20,.12);border:1px solid rgba(255,59,59,.4);display:flex;align-items:center;justify-content:center;color:#ffb3b3;font-family:var(--mono);font-weight:800">&gt;_</div>' +
+    "<h2>" + esc(title) + "</h2><p>" + esc(text) + "</p>" +
+    '<div class="row"><button type="button" class="btn btn-primary btn-lg" data-open-auth="signup">Sign up free — 100 credits</button>' +
+    '<button type="button" class="btn btn-ghost btn-lg" data-open-auth="login">Log in</button></div>' +
+    "</div></div>" + footerHTML();
+}
+function bindGuestGate(){
+  app.querySelectorAll("[data-open-auth]").forEach(function(b){
+    b.addEventListener("click", function(){ openAuth(b.getAttribute("data-open-auth")); });
+  });
+}
+function loadingHTML(title){
+  return '<div class="wrap page"><div class="page-head"><div><h1>' + esc(title) +
+    '</h1><p class="sub">Loading…</p></div></div></div>';
+}
+
+/* console */
+async function renderConsole(){
+  if(!state.user){
+    app.innerHTML = guestGateHTML("Your console is waiting",
+      "Sign up to see your credit balance, request history, and usage — and to generate your first API key. You start with 100 free credits.");
+    bindGuestGate(); return;
+  }
+  app.innerHTML = '<div class="wrap page">' + subnavHTML("/console") +
+    '<div class="page-head"><div><h1>Console</h1><p class="sub">Signed in as ' + esc(state.user.email) + '</p></div>' +
+    '<div class="spacer"><a class="btn btn-primary" href="#/keys">Generate API key</a></div></div>' +
+    '<div id="consoleBody"><p style="color:var(--muted)">Loading usage…</p></div></div>' + footerHTML();
+  try{
+    var u = await api("/api/usage");
+    updateCredits(u.credits);
+    var rows = (u.recent || []).map(function(r){
+      var ok = r.status >= 200 && r.status < 300;
+      return "<tr><td>" + esc(fmtDate(r.created_at)) + '</td><td class="mono">' + esc(r.model) + "</td>" +
+        '<td><span class="status ' + (ok ? "ok" : "err") + '">' + esc(r.status) + "</span></td>" +
+        '<td class="mono">' + fmt(r.latency_ms) + ' ms</td>' +
+        '<td class="mono">' + fmt((r.prompt_tokens || 0) + (r.completion_tokens || 0)) + "</td>" +
+        '<td class="mono">' + fmt(r.credits_charged) + "</td>" +
+        '<td class="mono">' + (r.key_last4 ? "sk-doom-…" + esc(r.key_last4) : "Playground") + "</td></tr>";
+    }).join("");
+    var table = rows
+      ? '<div class="table-scroll"><table><thead><tr><th>Time</th><th>Model</th><th>Status</th><th>Latency</th><th>Tokens</th><th>Credits</th><th>Key</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      : '<div class="empty"><div class="empty-mark">&gt;_</div><h3>No requests yet</h3>' +
+        "<p>Generate an API key and make your first call, or try the playground — your recent requests will show up here. We never store your prompt content.</p>" +
+        '<a class="btn btn-primary" href="#/keys">Generate your first key</a></div>';
+    document.getElementById("consoleBody").innerHTML =
+      '<div class="stat-grid">' +
+        '<div class="stat hero-stat"><div class="label">Credits remaining</div><div class="value" id="consoleCredits">' + fmt(u.credits) +
+          '</div><div class="hint">≈ ' + fmt(u.credits * 1000) + ' tokens · top-ups coming soon</div></div>' +
+        '<div class="stat"><div class="label">Total requests</div><div class="value">' + fmt(u.total_requests) + '</div><div class="hint">API + playground</div></div>' +
+        '<div class="stat"><div class="label">Total tokens</div><div class="value">' + fmt(u.total_tokens) + '</div><div class="hint">Prompt + completion</div></div>' +
+        '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
+      "</div>" +
+      '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
+  }catch(e){
+    document.getElementById("consoleBody").innerHTML =
+      '<div class="alert error show">' + esc(friendlyError(e)) + "</div>";
+  }
+}
+
+/* keys */
+async function renderKeys(firstKeyPrompt){
+  if(!state.user){
+    app.innerHTML = guestGateHTML("Generate your API key",
+      "Sign up for 100 free credits, then create a key and start calling doomgpt-1 from your app in minutes.");
+    bindGuestGate(); return;
+  }
+  app.innerHTML = '<div class="wrap page">' + subnavHTML("/keys") +
+    '<div class="page-head"><div><h1>API keys</h1><p class="sub">Keys authenticate your app with a Bearer token. You can have up to 10 active keys.</p></div></div>' +
+    (firstKeyPrompt
+      ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard — 100 free credits are on your account.</b> Generate your first API key below to make your first call.</div>'
+      : "") +
+    '<div class="panel"><h2>Create a new key</h2><p class="panel-sub">Name it after the app or environment that will use it, e.g. “production” or “my-chatbot”.</p>' +
+      '<div class="alert error" id="keyError" role="alert"></div>' +
+      '<form class="form-row" id="keyForm"><div class="field"><label for="keyNameInput">Key name</label>' +
+      '<input class="input" id="keyNameInput" type="text" maxlength="60" placeholder="e.g. production" autocomplete="off"></div>' +
+      '<button type="submit" class="btn btn-primary" id="generateKeyBtn">Generate key</button></form>' +
+      '<p class="hint" style="color:var(--muted);font-size:13.5px;margin-top:14px">The full secret (<span class="mono">sk-doom-…</span>) is shown once. Maximum 10 active keys per account.</p></div>' +
+    '<div class="panel"><h2>Your keys</h2><p class="panel-sub">Only the last 4 characters are shown here — full secrets are never stored.</p>' +
+    '<div id="keysBody"><p style="color:var(--muted)">Loading keys…</p></div></div>' +
+    "</div>" + footerHTML();
+
+  document.getElementById("keyForm").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var btn = document.getElementById("generateKeyBtn");
+    var errBox = document.getElementById("keyError");
+    var name = document.getElementById("keyNameInput").value.trim() || "Default key";
+    errBox.classList.remove("show"); btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Generating…';
+    try{
+      var data = await api("/api/keys", { method: "POST", body: { name: name } });
+      document.getElementById("keyNameInput").value = "";
+      showSecret(data.secret);
+      await loadKeys();
+    }catch(e){
+      errBox.textContent = friendlyError(e); errBox.classList.add("show");
+    }finally{
+      btn.disabled = false; btn.textContent = "Generate key";
+    }
+  });
+  await loadKeys();
+}
+async function loadKeys(){
+  var body = document.getElementById("keysBody");
+  if(!body) return;
+  try{
+    var data = await api("/api/keys");
+    var keys = data.keys || [];
+    if(!keys.length){
+      body.innerHTML = '<div class="empty"><div class="empty-mark">sk-</div><h3>No API keys yet</h3>' +
+        "<p>Generate your first key above. You'll see the full secret once — copy it into your app's environment variables.</p></div>";
+      return;
+    }
+    var rows = keys.map(function(k){
+      var revoked = !!k.revoked;
+      return "<tr><td style=\"color:var(--text);font-weight:620\">" + esc(k.name) + "</td>" +
+        '<td class="mono">' + esc(k.prefix || "sk-doom-") + "…" + esc(k.last4) + "</td>" +
+        "<td>" + esc(fmtDate(k.created_at)) + "</td>" +
+        "<td>" + esc(k.last_used_at ? fmtDate(k.last_used_at) : "Never") + "</td>" +
+        '<td><span class="status ' + (revoked ? "grey" : "ok") + '">' + (revoked ? "Revoked" : "Active") + "</span></td>" +
+        "<td>" + (revoked ? "" : '<button type="button" class="btn btn-danger btn-sm" data-revoke="' + esc(k.id) + '" data-name="' + esc(k.name) + '">Revoke</button>') + "</td></tr>";
+    }).join("");
+    body.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>' +
+      rows + "</tbody></table></div>";
+    body.querySelectorAll("[data-revoke]").forEach(function(btn){
+      btn.addEventListener("click", async function(){
+        var name = btn.getAttribute("data-name");
+        if(!window.confirm('Revoke the key "' + name + '"? Apps using it will stop working immediately. This cannot be undone.')) return;
+        btn.disabled = true; btn.textContent = "Revoking…";
+        try{
+          await api("/api/keys/" + encodeURIComponent(btn.getAttribute("data-revoke")), { method: "DELETE" });
+          toast("Key revoked.");
+          await loadKeys();
+        }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "Revoke"; }
+      });
+    });
+  }catch(e){
+    body.innerHTML = '<div class="alert error show">' + esc(friendlyError(e)) + "</div>";
+  }
+}
+function showSecret(secret){
+  document.getElementById("secretValue").textContent = secret;
+  document.getElementById("secretBackdrop").classList.add("open");
+}
+
+/* playground */
+function renderPlayground(){
+  if(!state.user){
+    app.innerHTML = guestGateHTML("Try the models in your browser",
+      "Sign up for 100 free credits to test doomgpt-1 and doomgpt-1-mini in the playground before you write any code.");
+    bindGuestGate(); return;
+  }
+  app.innerHTML = '<div class="wrap page">' + subnavHTML("/playground") +
+    '<div class="page-head"><div><h1>Playground</h1><p class="sub">Test a prompt against the live models. Each send uses credits from your balance, just like an API call.</p></div>' +
+    '<div class="spacer"><span class="credits-pill"><span class="dot"></span><span id="pgCredits">' + fmt(state.user.credits) + "</span>&nbsp;credits</span></div></div>" +
+    '<div class="pg-grid">' +
+      '<div class="panel"><h2>Prompt</h2><p class="panel-sub">Set an optional system instruction, then write your message.</p>' +
+        '<div class="alert error" id="pgError" role="alert"></div>' +
+        '<div class="field"><label for="pgModel">Model</label><select class="input" id="pgModel">' +
+          '<option value="doomgpt-1">doomgpt-1 — flagship</option>' +
+          '<option value="doomgpt-1-mini">doomgpt-1-mini — compact</option></select></div>' +
+        '<div class="field"><label for="pgSystem">System message <span style="color:var(--muted);font-weight:500">(optional)</span></label>' +
+          '<textarea class="input" id="pgSystem" rows="2" placeholder="You are a helpful assistant.">You are a helpful assistant.</textarea></div>' +
+        '<div class="field"><label for="pgUser">Your message</label>' +
+          '<textarea class="input" id="pgUser" rows="5" placeholder="Ask anything…">Write a one-sentence pitch for a coffee subscription app.</textarea></div>' +
+        '<div class="pg-controls">' +
+          '<div class="field"><label for="pgTemp">Temperature · <span class="mono" id="pgTempVal">0.7</span></label>' +
+            '<input type="range" id="pgTemp" min="0" max="2" step="0.1" value="0.7">' +
+            '<p class="hint">Lower is more focused, higher is more creative.</p></div>' +
+          '<div class="field"><label for="pgMax">Max tokens</label>' +
+            '<input class="input" id="pgMax" type="number" min="1" max="2048" step="1" value="512">' +
+            '<p class="hint">Default 512, maximum 2,048.</p></div>' +
+        "</div>" +
+        '<button type="button" class="btn btn-primary btn-lg" id="pgSend" style="width:100%;margin-top:8px">Send</button>' +
+      "</div>" +
+      '<div class="panel"><h2>Response</h2><p class="panel-sub">The model\'s reply, with token usage and your remaining balance.</p>' +
+        '<div class="reply-box"><div class="who" id="pgWho">Assistant</div>' +
+        '<div class="reply-text" id="pgReply"><span class="reply-placeholder">Your reply will appear here. Press Send to make your first request.</span></div></div>' +
+        '<div class="usage-row" id="pgUsage"></div>' +
+      "</div>" +
+    "</div></div>" + footerHTML();
+
+  var temp = document.getElementById("pgTemp");
+  temp.addEventListener("input", function(){
+    document.getElementById("pgTempVal").textContent = Number(temp.value).toFixed(1);
+  });
+  document.getElementById("pgSend").addEventListener("click", sendPlayground);
+}
+async function sendPlayground(){
+  var btn = document.getElementById("pgSend");
+  var errBox = document.getElementById("pgError");
+  var userMsg = document.getElementById("pgUser").value.trim();
+  var systemMsg = document.getElementById("pgSystem").value.trim();
+  errBox.classList.remove("show");
+  if(!userMsg){
+    errBox.textContent = "Write a message first, then press Send.";
+    errBox.classList.add("show"); return;
+  }
+  var messages = [];
+  if(systemMsg) messages.push({ role: "system", content: systemMsg });
+  messages.push({ role: "user", content: userMsg });
+  var maxTokens = Math.max(1, Math.min(2048, parseInt(document.getElementById("pgMax").value, 10) || 512));
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Thinking… this can take a few seconds';
+  document.getElementById("pgReply").innerHTML = '<span class="reply-placeholder">Waiting for the model — responses can take a few seconds, hang tight…</span>';
+  try{
+    var data = await api("/api/playground", { method: "POST", body: {
+      model: document.getElementById("pgModel").value,
+      messages: messages,
+      temperature: Number(document.getElementById("pgTemp").value),
+      max_tokens: maxTokens
+    }});
+    var content = data.choices && data.choices[0] && data.choices[0].message
+      ? data.choices[0].message.content : "(empty response)";
+    document.getElementById("pgWho").textContent = "Assistant · " + (data.model || "");
+    document.getElementById("pgReply").textContent = content;
+    var usage = data.usage || {};
+    var chips = "";
+    if(usage.total_tokens != null) chips += '<span class="usage-chip">Tokens <b>' + fmt(usage.total_tokens) + "</b> (" + fmt(usage.prompt_tokens) + " in · " + fmt(usage.completion_tokens) + " out)</span>";
+    if(data.credits_remaining != null){
+      chips += '<span class="usage-chip">Credits remaining <b>' + fmt(data.credits_remaining) + "</b></span>";
+      updateCredits(data.credits_remaining);
+      var pill = document.getElementById("pgCredits");
+      if(pill) pill.textContent = fmt(data.credits_remaining);
+    }
+    document.getElementById("pgUsage").innerHTML = chips;
+  }catch(e){
+    document.getElementById("pgReply").innerHTML = '<span class="reply-placeholder">No reply — see the error above.</span>';
+    errBox.textContent = friendlyError(e); errBox.classList.add("show");
+  }finally{
+    btn.disabled = false; btn.textContent = "Send";
+  }
+}
+
+/* docs */
+function renderDocs(){
+  var base = location.origin;
+  app.innerHTML = '<div class="wrap page">' +
+    '<div class="page-head"><div><h1>Documentation</h1><p class="sub">Everything you need to call DoomGPT from your app.</p></div>' +
+    (state.user ? '<div class="spacer"><a class="btn btn-primary" href="#/keys">Get an API key</a></div>'
+                : '<div class="spacer"><button type="button" class="btn btn-primary" data-open-auth="signup">Sign up for a key</button></div>') +
+    "</div>" +
+    '<div class="docs-grid">' +
+      '<aside class="docs-side">' +
+        '<a href="#/docs" data-doc="quickstart">Quickstart</a>' +
+        '<a href="#/docs" data-doc="auth">Authentication</a>' +
+        '<a href="#/docs" data-doc="chat">Chat completions</a>' +
+        '<a href="#/docs" data-doc="models">List models</a>' +
+        '<a href="#/docs" data-doc="usage">Usage</a>' +
+        '<a href="#/docs" data-doc="errors">Errors</a>' +
+        '<a href="#/docs" data-doc="limits">Limits &amp; credits</a>' +
+      "</aside>" +
+      '<div class="docs-main">' +
+
+      '<h2 id="doc-quickstart">Quickstart</h2>' +
+      "<p>1. Sign up and generate an API key in the console. 2. Send a POST request with your key as a Bearer token. 3. Read the reply from <code>choices[0].message.content</code>. Your base URL is this site's origin:</p>" +
+      '<div class="endpoint"><span class="method get">BASE</span><span>' + esc(base) + "</span></div>" +
+      '<pre class="code">' + esc(
+'curl ' + base + '/v1/chat/completions \\\n' +
+'  -H "Authorization: Bearer sk-doom-YOUR_KEY" \\\n' +
+'  -H "Content-Type: application/json" \\\n' +
+'  -d \'{"model":"doomgpt-1","messages":[{"role":"user","content":"Hello!"}]}\'') + "</pre>" +
+
+      '<h2 id="doc-auth">Authentication</h2>' +
+      "<p>Every API request (except listing models) needs your key in the <code>Authorization</code> header:</p>" +
+      '<pre class="code">Authorization: Bearer sk-doom-…</pre>' +
+      "<p>Keys are shown once when generated and stored only as a hash. Keep yours in an environment variable or secrets manager — never ship it in browser or mobile client code. Revoke a leaked key immediately in the console; revocation takes effect right away. You can hold up to 10 active keys.</p>" +
+
+      '<h2 id="doc-chat">Chat completions</h2>' +
+      '<div class="endpoint"><span class="method">POST</span><span>/v1/chat/completions</span></div>' +
+      "<p>Creates a text completion from a list of messages. The request and response follow the OpenAI chat-completions shape.</p>" +
+      "<h3>Request body</h3>" +
+      '<div class="table-scroll"><table><thead><tr><th>Field</th><th>Type</th><th>Notes</th></tr></thead><tbody>' +
+      '<tr><td class="mono">model</td><td class="mono">string</td><td><code>doomgpt-1</code> or <code>doomgpt-1-mini</code> (required)</td></tr>' +
+      '<tr><td class="mono">messages</td><td class="mono">array</td><td>1–50 items of <code>{role, content}</code>; roles: system, user, assistant (required)</td></tr>' +
+      '<tr><td class="mono">temperature</td><td class="mono">number</td><td>0–2, default 1. Lower is more focused.</td></tr>' +
+      '<tr><td class="mono">max_tokens</td><td class="mono">integer</td><td>Default 512, maximum 2,048.</td></tr>' +
+      '<tr><td class="mono">stream</td><td class="mono">boolean</td><td>Not supported yet — <code>true</code> returns 400 <code>stream_not_supported</code>.</td></tr>' +
+      "</tbody></table></div>" +
+      "<h3>Example request</h3>" +
+      '<pre class="code">' + esc(JSON.stringify({
+        model: "doomgpt-1",
+        messages: [
+          { role: "system", content: "You are a helpful assistant." },
+          { role: "user", content: "Write a haiku about shipping code." }
+        ],
+        temperature: 0.7,
+        max_tokens: 512
+      }, null, 2)) + "</pre>" +
+      "<h3>Example response</h3>" +
+      '<pre class="code">' + esc(JSON.stringify({
+        id: "chatcmpl-9f2k…",
+        object: "chat.completion",
+        created: 1765972800,
+        model: "doomgpt-1",
+        choices: [{ index: 0, message: { role: "assistant", content: "Deploy at dawn breaks—\ntests all green, the build takes flight,\nusers smile at last." }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 24, completion_tokens: 21, total_tokens: 45 }
+      }, null, 2)) + "</pre>" +
+
+      '<h2 id="doc-models">List models</h2>' +
+      '<div class="endpoint"><span class="method get">GET</span><span>/v1/models</span></div>' +
+      "<p>Returns the available models. No authentication required.</p>" +
+      '<pre class="code">' + esc(JSON.stringify({
+        object: "list",
+        data: [
+          { id: "doomgpt-1", object: "model", owned_by: "doomgpt" },
+          { id: "doomgpt-1-mini", object: "model", owned_by: "doomgpt" }
+        ]
+      }, null, 2)) + "</pre>" +
+
+      '<h2 id="doc-usage">Usage</h2>' +
+      '<div class="endpoint"><span class="method get">GET</span><span>/v1/usage</span></div>' +
+      "<p>Returns your remaining credits and lifetime totals for the account that owns the key. Requires the Bearer header.</p>" +
+      '<pre class="code">' + esc(JSON.stringify({
+        object: "usage", credits_remaining: 97, total_requests: 12, total_tokens: 8450
+      }, null, 2)) + "</pre>" +
+
+      '<h2 id="doc-errors">Errors</h2>' +
+      "<p>Errors use the OpenAI-style envelope: <code>{\"error\": {\"message\", \"type\", \"code\"}}</code>.</p>" +
+      '<div class="table-scroll"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th></tr></thead><tbody>' +
+      "<tr><td class=\"mono\">400</td><td class=\"mono\">invalid_request</td><td>Validation failed — check model, messages, temperature, and max_tokens.</td></tr>" +
+      "<tr><td class=\"mono\">400</td><td class=\"mono\">stream_not_supported</td><td>Streaming isn't available yet; omit <code>stream</code> or set it to false.</td></tr>" +
+      "<tr><td class=\"mono\">401</td><td class=\"mono\">invalid_api_key</td><td>Missing, unknown, or revoked key.</td></tr>" +
+      "<tr><td class=\"mono\">402</td><td class=\"mono\">insufficient_credits</td><td>Your balance is 0. Top-ups are coming soon.</td></tr>" +
+      "<tr><td class=\"mono\">429</td><td class=\"mono\">rate_limit_exceeded</td><td>Over 20 requests/minute for this key. Back off and retry.</td></tr>" +
+      "<tr><td class=\"mono\">502</td><td class=\"mono\">upstream_error</td><td>The model provider failed. You are not charged — retry shortly.</td></tr>" +
+      "</tbody></table></div>" +
+
+      '<h2 id="doc-limits">Limits &amp; credits</h2>' +
+      "<ul>" +
+      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts get 100 free credits. Paid credits will be $0.01 each ($10 per 1,000 credits / 1M tokens); checkout is coming soon.</li>" +
+      "<li><b style=\"color:var(--text)\">Charging:</b> only successful requests are charged. Upstream failures cost nothing, and your balance never goes negative.</li>" +
+      "<li><b style=\"color:var(--text)\">Rate limit:</b> 20 requests per minute per API key (429 beyond that).</li>" +
+      "<li><b style=\"color:var(--text)\">Request caps:</b> max_tokens default 512, max 2,048 · up to 50 messages · up to 32,000 total message characters · temperature 0–2 (accepted for OpenAI compatibility; effect varies by model).</li>" +
+      "<li><b style=\"color:var(--text)\">Latency:</b> responses typically take a few seconds, and longer prompts take longer. Set a generous client timeout (30s+) and show your users a loading state.</li>" +
+      "<li><b style=\"color:var(--text)\">Privacy:</b> we log model, status, latency, and token counts for your usage page — never your prompt or completion content.</li>" +
+      "</ul>" +
+      '<div class="panel" style="margin-top:36px"><h2>Ready to build?</h2><p class="panel-sub">Generate a key and make your first call with your free credits.</p>' +
+      (state.user ? '<a class="btn btn-primary" href="#/keys">Generate an API key</a>'
+                  : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up free</button>') +
+      "</div>" +
+
+      "</div></div></div>" + footerHTML();
+  bindGuestGate();
+  app.querySelectorAll("[data-doc]").forEach(function(a){
+    a.addEventListener("click", function(ev){
+      ev.preventDefault();
+      var el = document.getElementById("doc-" + a.getAttribute("data-doc"));
+      if(el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+}
+
+/* ---------------- auth ---------------- */
+var authMode = "signup";
+function openAuth(mode){
+  setAuthMode(mode || "signup");
+  document.getElementById("authBackdrop").classList.add("open");
+  setTimeout(function(){ document.getElementById("authEmail").focus(); }, 60);
+}
+function closeAuth(){ document.getElementById("authBackdrop").classList.remove("open"); }
+function setAuthMode(mode){
+  authMode = mode;
+  var signup = mode === "signup";
+  document.getElementById("tabSignup").classList.toggle("active", signup);
+  document.getElementById("tabLogin").classList.toggle("active", !signup);
+  document.getElementById("authTitle").textContent = signup ? "Create your account" : "Welcome back";
+  document.getElementById("authSub").innerHTML = signup
+    ? 'Start with <b style="color:var(--text)">100 free credits</b> — enough for roughly 100,000 tokens. No card required.'
+    : "Log in to your console, keys, and playground.";
+  document.getElementById("authSubmit").textContent = signup ? "Sign up — get 100 free credits" : "Log in";
+  document.getElementById("authPassword").setAttribute("autocomplete", signup ? "new-password" : "current-password");
+  document.getElementById("authPassHint").textContent = signup ? "Use at least 8 characters." : "";
+  document.getElementById("authError").classList.remove("show");
+}
+document.getElementById("tabSignup").addEventListener("click", function(){ setAuthMode("signup"); });
+document.getElementById("tabLogin").addEventListener("click", function(){ setAuthMode("login"); });
+document.getElementById("authClose").addEventListener("click", closeAuth);
+document.getElementById("authBackdrop").addEventListener("click", function(ev){
+  if(ev.target === this) closeAuth();
+});
+document.getElementById("secretClose").addEventListener("click", function(){
+  document.getElementById("secretBackdrop").classList.remove("open");
+});
+document.getElementById("secretDoneBtn").addEventListener("click", function(){
+  document.getElementById("secretBackdrop").classList.remove("open");
+  toast("Key saved. You're ready to make your first call.");
+});
+document.getElementById("copySecretBtn").addEventListener("click", function(){
+  copyText(document.getElementById("secretValue").textContent, "API key copied");
+});
+document.addEventListener("keydown", function(ev){
+  if(ev.key === "Escape"){
+    closeAuth();
+    document.getElementById("secretBackdrop").classList.remove("open");
+  }
+});
+document.getElementById("authForm").addEventListener("submit", async function(ev){
+  ev.preventDefault();
+  var email = document.getElementById("authEmail").value.trim();
+  var password = document.getElementById("authPassword").value;
+  var errBox = document.getElementById("authError");
+  var btn = document.getElementById("authSubmit");
+  errBox.classList.remove("show");
+  function fail(msg){ errBox.textContent = msg; errBox.classList.add("show"); }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email address.");
+  if(authMode === "signup" && password.length < 8) return fail("Password must be at least 8 characters.");
+  if(!password) return fail("Enter your password.");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> ' + (authMode === "signup" ? "Creating account…" : "Logging in…");
+  try{
+    var data = await api("/api/auth/" + authMode, { method: "POST", body: { email: email, password: password } });
+    state.user = data.user;
+    document.getElementById("authPassword").value = "";
+    closeAuth(); renderNav();
+    if(authMode === "signup"){
+      toast("Account created — 100 free credits added.");
+      if(location.hash === "#/keys"){ renderKeys(true); }
+      else { location.hash = "#/keys"; setTimeout(function(){ renderKeys(true); }, 0); }
+    } else {
+      toast("Welcome back.");
+      if(["#/console","#/keys","#/playground"].indexOf(location.hash) >= 0) render();
+      else location.hash = "#/console";
+    }
+  }catch(e){
+    fail(friendlyError(e));
+  }finally{
+    btn.disabled = false;
+    btn.textContent = authMode === "signup" ? "Sign up — get 100 free credits" : "Log in";
+  }
+});
+
+/* ---------------- router ---------------- */
+function parseRoute(){
+  var h = location.hash.replace(/^#/, "") || "/";
+  if(h.charAt(0) !== "/") h = "/" + h;
+  return h;
+}
+function render(){
+  state.route = parseRoute();
+  renderNav();
+  window.scrollTo(0, 0);
+  if(state.route === "/" || state.route === "/pricing" || state.route === "/models" || state.route === "/faq"){
+    app.innerHTML = landingHTML();
+    bindLanding();
+    if(state.route !== "/"){
+      var target = document.getElementById(state.route.slice(1));
+      if(target) setTimeout(function(){ target.scrollIntoView({ behavior: "smooth" }); }, 60);
+    }
+  }
+  else if(state.route === "/console") renderConsole();
+  else if(state.route === "/keys") renderKeys(false);
+  else if(state.route === "/playground") renderPlayground();
+  else if(state.route === "/docs") renderDocs();
+  else { app.innerHTML = landingHTML(); bindLanding(); }
+}
+window.addEventListener("hashchange", render);
+(async function init(){
+  try{
+    var me = await api("/api/me");
+    state.user = me && me.user ? me.user : null;
+  }catch(e){ state.user = null; }
+  render();
+})();
+</script>
+</body>
+</html>

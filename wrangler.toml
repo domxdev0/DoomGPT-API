@@ -1,0 +1,50 @@
+# DoomGPT API — Cloudflare Pages configuration.
+#
+# IMPORTANT: once this file is deployed with the site, it becomes the source
+# of truth for the Pages project configuration — binding edits in the
+# dashboard get locked/overwritten by what's declared here. Change bindings
+# here, not in the dashboard.
+#
+# Before first deploy: create the D1 database "doomgpt-api-db" and replace
+# REPLACE_WITH_D1_DATABASE_ID below with its real id. _worker.js creates all
+# tables automatically on first API use; no migrations to run.
+#
+# The preview environment may need its own D1 binding: preview deployments
+# use the same bindings unless [[env.preview.d1_databases]] is declared, so
+# preview signups/keys would hit the production database. Add a separate
+# preview database before sharing preview links widely.
+
+name = "doomgpt-api"
+compatibility_date = "2026-12-15"
+pages_build_output_dir = "."
+
+# D1 database "doomgpt-api-db" — users, sessions, API keys (hashes only),
+# usage log (counts only, no prompt content).
+[[d1_databases]]
+binding = "DB"
+database_name = "doomgpt-api-db"
+database_id = "10ee7aa9-c94d-46ff-a050-3cbc5f842985"
+
+# Workers AI: config-only fallback upstream for doomgpt-1 / doomgpt-1-mini,
+# used only when UPSTREAM_BASE_URL below is set to exactly "workers-ai".
+[ai]
+binding = "AI"
+
+# Upstream: the owner's own text API. This URL is server config only — it
+# must never appear in the frontend, docs, or public API responses; the
+# public model names are doomgpt-1 / doomgpt-1-mini only. Both models
+# route to this same upstream (POST / with {"messages": [...]}, parse
+# {"response": "..."}). To fall back to Workers AI instead, set this to
+# exactly "workers-ai". If the var is removed entirely, _worker.js falls
+# back to this same URL as its built-in default.
+#
+# UPSTREAM_API_KEY is an optional SECRET: if set, the worker sends it as
+# "Authorization: Bearer <key>" to the upstream. Set it via the Cloudflare
+# dashboard (Pages project -> Settings -> Variables and Secrets) or
+# `wrangler pages secret put UPSTREAM_API_KEY` — never put it in this file
+# or in code. NOTE: the upstream currently has no auth, so anyone who
+# learns its URL can call it directly and bypass DoomGPT API billing.
+# The owner should add auth to the upstream worker and set the matching
+# UPSTREAM_API_KEY secret here.
+[vars]
+UPSTREAM_BASE_URL = "https://doomapi.2gpt.workers.dev"
