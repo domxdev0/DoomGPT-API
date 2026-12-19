@@ -1064,7 +1064,7 @@ async function loadKeys(){
         "<td>" + esc(fmtDate(k.created_at)) + "</td>" +
         "<td>" + esc(k.last_used_at ? fmtDate(k.last_used_at) : "Never") + "</td>" +
         '<td><span class="status ' + (revoked ? "grey" : "ok") + '">' + (revoked ? "Revoked" : "Active") + "</span></td>" +
-        "<td>" + (revoked ? "" : '<button type="button" class="btn btn-danger btn-sm" data-revoke="' + esc(k.id) + '" data-name="' + esc(k.name) + '">Revoke</button>') + "</td></tr>";
+        "<td>" + (revoked ? '<button type="button" class="btn btn-danger btn-sm" data-delete-key="' + esc(k.id) + '" data-name="' + esc(k.name) + '">Delete</button>' : '<button type="button" class="btn btn-danger btn-sm" data-revoke="' + esc(k.id) + '" data-name="' + esc(k.name) + '">Revoke</button>') + "</td></tr>";
     }).join("");
     body.innerHTML = '<div class="table-scroll"><table><thead><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>' +
       rows + "</tbody></table></div>";
@@ -1078,6 +1078,18 @@ async function loadKeys(){
           toast("Key revoked.");
           await loadKeys();
         }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "Revoke"; }
+      });
+    });
+    body.querySelectorAll("[data-delete-key]").forEach(function(btn){
+      btn.addEventListener("click", async function(){
+        var name = btn.getAttribute("data-name");
+        if(!window.confirm('Delete the revoked key "' + name + '" permanently? This removes it from your list and cannot be undone.')) return;
+        btn.disabled = true; btn.textContent = "Deleting…";
+        try{
+          await api("/api/keys/" + encodeURIComponent(btn.getAttribute("data-delete-key")) + "/delete", { method: "DELETE" });
+          toast("Key deleted.");
+          await loadKeys();
+        }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "Delete"; }
       });
     });
   }catch(e){

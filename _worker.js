@@ -958,6 +958,23 @@ async function handleRevokeKey(request, env, keyId) {
   return jsonResponse(200, { ok: true });
 }
 
+async function handleDeleteKey(request, env, keyId) {
+  const db = env.DB;
+  const user = await requireUser(request, db);
+  const row = await db
+    .prepare("SELECT id, revoked_at FROM api_keys WHERE id = ? AND user_id = ?")
+    .bind(keyId, user.id)
+    .first();
+  if (!row) throw new HttpError(404, "API key not found.", "KEY_NOT_FOUND");
+  if (row.revoked_at == null) {
+    throw new HttpError(409, "Revoke the key before deleting it.", "KEY_NOT_REVOKED");
+  }
+  // Keep usage history/totals, just detach it from the deleted key.
+  await db.prepare("UPDATE usage_log SET key_id = NULL WHERE key_id = ? AND user_id = ?").bind(keyId, user.id).run();
+  await db.prepare("DELETE FROM api_keys WHERE id = ? AND user_id = ? AND revoked_at IS NOT NULL").bind(keyId, user.id).run();
+  return jsonResponse(200, { ok: true, deleted: true });
+}
+
 async function usageTotals(db, userId) {
   const row = await db
     .prepare(
@@ -1109,6 +1126,12 @@ const API_ROUTES = [
   { method: "GET", pattern: /^\/api\/me$/, handler: handleMe, needsDb: true },
   { method: "GET", pattern: /^\/api\/keys$/, handler: handleListKeys, needsDb: true },
   { method: "POST", pattern: /^\/api\/keys$/, handler: handleCreateKey, needsDb: true },
+  {
+    method: "DELETE",
+    pattern: /^\/api\/keys\/([^/]+)\/delete$/,
+    handler: (request, env, match) => handleDeleteKey(request, env, decodeURIComponent(match[1])),
+    needsDb: true,
+  },
   {
     method: "DELETE",
     pattern: /^\/api\/keys\/([^/]+)$/,
