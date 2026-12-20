@@ -1163,14 +1163,17 @@ function cleanField(value, label, max = 120) {
 }
 
 const MAX_PROOF_BYTES = Math.floor(1.5 * 1024 * 1024);
-// Workers AI vision models, in order. The first two take
-// { prompt, image: byte array }; Llama 4 Scout takes OpenAI-style
-// messages with an image_url. (Sending messages/image_url to the
-// 11B vision model is rejected by Workers AI.)
+// Workers AI vision models. Per Cloudflare's ImageTextToText schema the
+// `image` field is a base64-encoded string (no data: prefix), usable
+// with `prompt` or `messages`. Sending a byte array instead is silently
+// ignored by llama-3.2-11b-vision — the model then sees no image and
+// returns JSON with every field null. Llama 4 Scout takes OpenAI-style
+// messages with an image_url data URL. Llava (deprecated 2026-11-20)
+// is kept only as a last resort and takes a byte array.
 const VISION_MODELS = [
   "@cf/meta/llama-3.2-11b-vision-instruct",
-  "@cf/llava-hf/llava-1.5-7b-hf",
   "@cf/meta/llama-4-scout-17b-16e-instruct",
+  "@cf/llava-hf/llava-1.5-7b-hf",
 ];
 
 function validateProofImage(value) {
@@ -1313,6 +1316,129 @@ function accountMatches(readValues, expectedAccount) {
   return false;
 }
 
+// A parseable JSON reply is not enough: a model that never saw the image
+// happily returns every field null. Only stop trying formats/models once
+// at least one key field actually came back.
+function hasKeyField(parsed) {
+  if (!parsed) return false;
+  if (parseAmount(parsed.amount_ngn ?? parsed.amount) !== null) return true;
+  if (digitsOnly(parsed.recipient_account_number ?? parsed.account_number)) return true;
+  if (digitsOnly(parsed.masked_account_digits)) return true;
+  for (const key of ["recipient_name", "reference", "narration", "transaction_id", "sender_name"]) {
+    if (String(parsed[key] ?? "").trim()) return true;
+  }
+  return false;
+}
+
+// Fill null/empty fields of `base` from `extra` (OCR transcription parse
+// supplementing a partial JSON extraction). Returns true if anything
+// was filled in.
+function mergeParsed(base, extra) {
+  if (!extra) return false;
+  let filled = false;
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === null || value === undefined || value === "") continue;
+    const current = base[key];
+    if (current === null || current === undefined || current === "") {
+      base[key] = value;
+      filled = true;
+    }
+  }
+  return filled;
+}
+
+function normalizedText(v) {
+  return String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
+// Deterministically pull transfer fields out of an OCR transcription of
+// the receipt. Used when the JSON extraction comes back all-null (model
+// saw no image / refused structured output) and to supplement null JSON
+// fields. Returns a parsed-like object; never throws.
+function parseTranscription(text, env, order, senderName) {
+  const out = {};
+  if (typeof text !== "string" || !text.trim()) return out;
+  const expectedAccount = digitsOnly(env.BANK_ACCOUNT_NUMBER);
+
+  // Amount: currency/labelled candidates, preferring one equal to the
+  // order amount when present.
+  const candidates = [];
+  const amountPatterns = [
+    /(?:₦|NGN)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi,
+    /(?:amount|total|sent|transfer(?:red)?|debit(?:ed)?|paid)\b[^\d₦]{0,30}?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/gi,
+  ];
+  for (const pattern of amountPatterns) {
+    for (const match of text.matchAll(pattern)) {
+      const value = parseAmount(match[1]);
+      if (value !== null && value >= 100 && value <= 10_000_000) candidates.push(value);
+    }
+  }
+  const formattedOrderAmount = Number(order.amount_ngn).toLocaleString("en-NG");
+  if (text.includes(formattedOrderAmount) || new RegExp(`(?<![0-9,])${order.amount_ngn}(?![0-9])`).test(text)) {
+    candidates.unshift(order.amount_ngn);
+  }
+  if (candidates.length) {
+    out.amount_ngn = candidates.includes(order.amount_ngn) ? order.amount_ngn : candidates[0];
+  }
+
+  // Recipient account: exact expected number (allowing spaces/dashes),
+  // else a masked value, else a labelled / standalone 10-digit number.
+  if (expectedAccount &&
+      new RegExp(expectedAccount.split("").join("[\\s-]*")).test(text)) {
+    out.recipient_account_number = expectedAccount;
+  } else {
+    const masked = text.match(/\d[\d ]{1,}[*•·xX]{2,}[\d ]*\d|\*{2,}[\d ]*\d{4}/);
+    if (masked && digitsOnly(masked[0]).length >= 4) {
+      out.masked_account_digits = masked[0].replace(/\s+/g, "");
+    } else {
+      const labelled = text.match(/account(?:\s*(?:number|no\.?))?\s*[:\-]?\s*([0-9][0-9\s-]{8,}[0-9])/i);
+      const standalone = [...text.matchAll(/(?<!\d)\d{10}(?!\d)/g)].map((m) => m[0]);
+      const labelledDigits = labelled ? digitsOnly(labelled[1]) : "";
+      const pick = [labelledDigits, ...standalone].find((d) => d.length === 10 &&
+        (!expectedAccount || d === expectedAccount ||
+         expectedAccount.startsWith(d.slice(0, 4)) || expectedAccount.endsWith(d.slice(-4)))) ||
+        (labelledDigits.length >= 4 ? labelledDigits : standalone[0]);
+      if (pick) out.recipient_account_number = pick;
+    }
+  }
+
+  // Reference: the order reference first, then any DOOM-XXXXXX, then the
+  // buyer-submitted transfer reference appearing verbatim.
+  const upper = text.toUpperCase();
+  if (upper.includes(String(order.reference).toUpperCase())) {
+    out.reference = order.reference;
+  } else {
+    const doom = upper.match(/DOOM-[A-Z0-9]{6}/);
+    const submittedRef = String(order.transfer_reference ?? "").trim();
+    if (doom) out.reference = doom[0];
+    else if (submittedRef.length >= 4 && upper.includes(submittedRef.toUpperCase())) {
+      out.reference = submittedRef;
+    }
+  }
+
+  // Recipient / sender names: exact expected name appearing in the text,
+  // else a labelled line.
+  const norm = ` ${normalizedText(text)} `;
+  const expectedName = String(env.BANK_ACCOUNT_NAME ?? "").trim();
+  if (expectedName && norm.includes(` ${normalizedText(expectedName)} `)) {
+    out.recipient_name = expectedName;
+  } else {
+    const labelled = text.match(/(?:recipient|beneficiary|receiver|account name)\s*[:\-]\s*([^\n\r]+)/i);
+    if (labelled) out.recipient_name = labelled[1].trim().slice(0, 80);
+  }
+  if (senderName && norm.includes(` ${normalizedText(senderName)} `)) {
+    out.sender_name = senderName;
+  } else {
+    const labelled = text.match(/(?:sender|debited from|from)\s*[:\-]\s*([^\n\r]+)/i);
+    if (labelled) out.sender_name = labelled[1].trim().slice(0, 80);
+  }
+
+  if (/\b(failed|declined|reversed|unsuccessful)\b/i.test(text)) out.success = false;
+  else if (/\b(successful|success|completed|complete|sent successfully)\b/i.test(text)) out.success = true;
+  if (/\bopay\b/i.test(text)) out.recipient_bank = "OPay";
+  return out;
+}
+
 // Ask a vision model to read the transfer screenshot. Returns
 // { ai_status, ai_detail, autoApprove } — never throws.
 async function verifyProofWithAi(env, order, proofImage, senderName) {
@@ -1337,33 +1463,98 @@ async function verifyProofWithAi(env, order, proofImage, senderName) {
   try {
     const bin = atob(b64);
     imageBytes = Array.from(bin, (c) => c.charCodeAt(0));
-  } catch { /* messages format below still works */ }
-  const byteInput = { prompt, image: imageBytes, max_tokens: 512 };
+  } catch { /* base64 formats below still work */ }
+  // ImageTextToText schema: image is the base64 string itself (no data:
+  // prefix). A byte array here is ignored and the model answers with
+  // all-null JSON, which is exactly the failure this ordering fixes.
   const attempts = [
-    // Workers AI image-to-text format for the 11B vision + llava models.
-    { model: VISION_MODELS[0], input: byteInput, agreeInput: { prompt: "agree" } },
-    { model: VISION_MODELS[1], input: byteInput, agreeInput: { prompt: "agree" } },
+    { model: VISION_MODELS[0], label: "llama-3.2-11b-vision",
+      input: { image: b64, prompt, max_tokens: 1024 },
+      agreeInput: { prompt: "agree" } },
+    { model: VISION_MODELS[0], label: "llama-3.2-11b-vision",
+      input: { image: b64, messages: [{ role: "user", content: prompt }], max_tokens: 1024 },
+      agreeInput: { prompt: "agree" } },
     // Llama 4 Scout accepts OpenAI-style messages with image_url.
-    { model: VISION_MODELS[2],
+    { model: VISION_MODELS[1], label: "llama-4-scout",
       input: { messages: [{ role: "user", content: [
         { type: "text", text: prompt },
         { type: "image_url", image_url: { url: proofImage } },
-      ] }], max_tokens: 512 },
+      ] }], max_tokens: 1024 },
       agreeInput: { messages: [{ role: "user", content: "agree" }] } },
+    // Deprecated llava, byte-array format, last resort only.
+    { model: VISION_MODELS[2], label: "llava-1.5-7b",
+      input: { image: imageBytes, prompt, max_tokens: 1024 },
+      agreeInput: { prompt: "agree" } },
   ];
   let parsed = null;
+  let parsedModel = null;
+  let fallbackParsed = null; // parseable but all-null JSON
+  let freeText = null; // non-JSON reply, may itself be a transcription
   let anyResponse = false;
   let lastErrorCategory = null;
   for (const attempt of attempts) {
-    if (attempt.input.image === null && attempt.model !== VISION_MODELS[2]) continue;
+    if (attempt.input.image === null || attempt.input.image === "") continue;
     try {
       const result = await runVisionAttempt(env, attempt);
       const text = aiResponseText(result);
       if (text) anyResponse = true;
-      parsed = extractJsonObject(text);
-      if (parsed) break;
+      const candidate = extractJsonObject(text);
+      if (candidate && hasKeyField(candidate)) {
+        parsed = candidate;
+        parsedModel = attempt.label;
+        break;
+      }
+      if (candidate && !fallbackParsed) fallbackParsed = candidate;
+      if (!candidate && text && text.trim().length > 20 && !freeText) freeText = text;
     } catch (err) {
       lastErrorCategory = aiErrorCategory(err);
+    }
+  }
+  if (!parsed) parsed = fallbackParsed;
+
+  // Two-step fallback: when fields are missing (above all the all-null
+  // reply), transcribe the receipt and parse the text deterministically,
+  // supplementing any null JSON fields. Also runs when the extraction
+  // lacks corroboration, since the transcription may show the reference
+  // or sender the JSON pass missed. Skipped when the amount already
+  // clearly mismatches — supplementing nulls cannot change that verdict.
+  const needsSupplement = () => {
+    if (!parsed || !hasKeyField(parsed)) return true;
+    const amt = parseAmount(parsed.amount_ngn ?? parsed.amount);
+    if (amt !== null && amt !== order.amount_ngn) return false;
+    const hasRecipient = !!(digitsOnly(parsed.recipient_account_number ?? parsed.account_number) ||
+      digitsOnly(parsed.masked_account_digits) || String(parsed.recipient_name ?? "").trim());
+    const hasCorroboration = !!(String(parsed.reference ?? "").trim() ||
+      String(parsed.narration ?? "").trim() || String(parsed.sender_name ?? "").trim() ||
+      (digitsOnly(parsed.recipient_account_number ?? parsed.account_number) ||
+       digitsOnly(parsed.masked_account_digits)) && String(parsed.recipient_name ?? "").trim());
+    return amt === null || !hasRecipient || !hasCorroboration;
+  };
+  if (needsSupplement()) {
+    let ocrFields = freeText ? parseTranscription(freeText, env, order, senderName) : null;
+    if (!hasKeyField(ocrFields)) {
+      const ocrPrompt =
+        "Transcribe ALL text in this receipt exactly as shown, line by line. " +
+        "Preserve amounts, account numbers (including any masking characters), " +
+        "names, references and dates. Output only the transcribed text.";
+      try {
+        const result = await runVisionAttempt(env, {
+          model: VISION_MODELS[0],
+          input: { image: b64, prompt: ocrPrompt, max_tokens: 1024 },
+          agreeInput: { prompt: "agree" },
+        });
+        const text = aiResponseText(result);
+        if (text) anyResponse = true;
+        ocrFields = parseTranscription(text, env, order, senderName);
+      } catch (err) {
+        lastErrorCategory = aiErrorCategory(err);
+      }
+    }
+    if (hasKeyField(ocrFields)) {
+      if (!parsed) parsed = {};
+      if (mergeParsed(parsed, ocrFields)) {
+        parsedModel = parsedModel ? `${parsedModel}+OCR` : "llama-3.2-11b-vision OCR";
+      }
     }
   }
   if (!parsed) {
@@ -1395,7 +1586,8 @@ async function verifyProofWithAi(env, order, proofImage, senderName) {
     `, account ${accountDigits ? "…" + accountDigits.slice(-4) : "?"}` +
     `${recipientName ? ", recipient " + recipientName : ""}` +
     `, reference ${refMatch ? order.reference : (parsed.reference || parsed.narration || parsed.transaction_id || "?")}` +
-    `${senderRead ? ", sender " + senderRead : ""}.`;
+    `${senderRead ? ", sender " + senderRead : ""}` +
+    `${parsedModel ? ` (via ${parsedModel})` : ""}.`;
   // Auto-approve needs the right amount to the right recipient, plus one
   // corroborating signal (order reference / sender name / both account
   // and recipient name). Receipts often mask the account and omit the
