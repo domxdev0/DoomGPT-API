@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>DoomGPT API — One API key. Powerful text AI for your app.</title>
 <meta name="description" content="DoomGPT API is a developer platform for text AI. Sign up, generate an API key, and call doomgpt-1 from your app with an OpenAI-compatible endpoint. Buy credits to start — packs from ₦7,500.">
 <link rel="canonical" href="https://api.doomgpt.prod.page/">
@@ -655,6 +655,208 @@ h1{font-size:clamp(44px,5.2vw,64px)}
 }
 
 .nav-links a,.footer-grid nav a,.subnav a,.docs-side a,.logo{text-decoration:none}
+
+/* ---------- phone-first pass: auth sheet + full mobile experience ----------
+   Grok-style black/red. Every tap target >=44px on phone, inputs 16px
+   (stops iOS focus zoom), safe-area aware, no horizontal overflow. */
+body.modal-open{overflow:hidden}
+.auth-modal{max-width:440px;padding:34px 34px 30px}
+.auth-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
+.auth-modal .logo{margin-bottom:0}
+.auth-modal .modal-close{float:none;flex:none;width:44px;height:44px;border-radius:50%;font-size:20px;
+  display:flex;align-items:center;justify-content:center;background:transparent}
+.auth-modal h2{font-size:30px;font-weight:650;letter-spacing:-.03em;margin-bottom:8px}
+.auth-modal .modal-sub{font-size:15.5px;margin-bottom:22px}
+.auth-toggle{padding:4px;border-radius:10px;margin-bottom:22px}
+.auth-toggle button{min-height:48px;font-size:15.5px;font-weight:620;border-radius:7px}
+.auth-toggle button.active{background:#262626;color:#fff;box-shadow:inset 0 -2px 0 var(--red)}
+.auth-modal .field{margin-bottom:16px}
+.auth-modal .field label{font-size:14.5px;margin-bottom:8px}
+.auth-modal .input{min-height:56px;font-size:16px;padding:15px 16px;border-radius:10px;background:#000}
+.auth-modal .input[aria-invalid="true"]{border-color:var(--red);box-shadow:0 0 0 3px rgba(229,9,20,.25)}
+.password-wrap{position:relative}
+.password-wrap .input{padding-right:84px}
+.password-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-width:64px;min-height:44px;
+  background:transparent;border:none;color:var(--muted);font-size:14.5px;font-weight:650;border-radius:8px;padding:0 10px}
+.password-toggle:hover,.password-toggle[aria-pressed="true"]{color:#fff}
+.auth-modal .hint{font-size:13.5px;margin-top:8px}
+.auth-modal #authError{font-size:15px;padding:14px 16px;border-radius:10px}
+.auth-submit-wrap{margin-top:22px}
+.auth-modal #authSubmit{width:100%;min-height:56px;font-size:16.5px;border-radius:10px}
+.auth-modal .fineprint{font-size:13.5px;margin-top:18px}
+
+@media(max-width:680px){
+  /* nav: logo + account actions on row 1, links scroll on row 2 */
+  .wrap{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+  .nav{gap:8px 10px;padding-top:10px;padding-bottom:6px;flex-wrap:wrap}
+  .logo{font-size:17px;min-height:44px;gap:8px}
+  .logo .api-tag{display:none}
+  .btn{text-decoration:none}
+  .logo-mark{width:30px;height:30px}
+  .nav-right{margin-left:auto;gap:8px;flex-wrap:nowrap}
+  .nav-right .btn{min-height:44px;padding:10px 15px;font-size:14.5px;border-radius:9px}
+  .credits-pill{min-height:40px;padding:8px 12px;font-size:12.5px}
+  .user-chip .avatar{display:none}
+  .nav-links{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;gap:2px;padding:2px 0 6px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-links a{display:inline-flex;align-items:center;min-height:44px;padding:10px 11px;font-size:14.5px;white-space:nowrap}
+  header{padding-top:env(safe-area-inset-top)}
+
+  /* type + spacing */
+  body{font-size:16px}
+  h1{font-size:clamp(38px,11vw,46px);line-height:1.06}
+  h2{font-size:30px}
+  .hero{padding:44px 0 52px}
+  .hero-sub{font-size:17px;margin:20px 0 28px}
+  .section-sub{font-size:16.5px}
+  section.block{padding:56px 0;scroll-margin-top:118px}
+  .cards{margin-top:34px;gap:0}
+  .card p,.docs-main p,.docs-main ul,details p{font-size:16px}
+  .page{padding-top:30px;padding-bottom:64px}
+  .page-head{gap:14px;margin-bottom:26px}
+  .page-head h1{font-size:34px}
+  .page-head .sub{font-size:16px;overflow-wrap:anywhere}
+  .page-head .spacer{margin-left:0;width:100%}
+  .page-head .spacer .btn{width:100%}
+
+  /* buttons + tap targets everywhere */
+  .btn{min-height:50px;padding:13px 20px;font-size:15.5px;border-radius:10px;white-space:normal;text-align:center}
+  .btn-sm{min-height:44px;padding:10px 16px;font-size:14.5px}
+  .btn-lg{min-height:56px;padding:15px 24px;font-size:16.5px}
+  .hero-ctas{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+  .hero-ctas .btn{width:100%}
+  .hero-note{font-size:14.5px;gap:8px 16px}
+  .tab,.copy-btn{min-height:44px;padding:10px 14px;font-size:13.5px}
+  .code-head{padding:8px 10px;flex-wrap:nowrap;max-width:100%}
+  .tabs{flex-wrap:nowrap;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:none}
+  .app-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+  .app-actions .btn{width:100%;min-height:58px}
+  #downloadAppBtn{font-size:17px}
+  .copy-btn{margin-left:auto;flex:none}
+  pre.code{font-size:13px;line-height:1.75;padding:16px;min-height:0;-webkit-overflow-scrolling:touch}
+  .code-foot{padding:12px 16px;font-size:12.5px}
+  .subnav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:18px;margin-bottom:26px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .subnav::-webkit-scrollbar{display:none}
+  .subnav a{display:inline-flex;align-items:center;min-height:48px;padding:12px 2px;font-size:15px}
+  .docs-side{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .docs-side::-webkit-scrollbar{display:none}
+  .docs-side a{display:inline-flex;align-items:center;min-height:44px;padding:10px 12px;font-size:14.5px;white-space:nowrap;flex:none}
+  .footer-grid{gap:22px}
+  .footer-grid nav{margin-left:0;gap:2px}
+  .footer-grid nav a{display:inline-flex;align-items:center;min-height:44px;padding:10px 12px;font-size:15px}
+  footer{padding:40px 0 calc(44px + env(safe-area-inset-bottom))}
+  summary{min-height:56px;font-size:16.5px;padding:16px 0}
+  .faq details{padding:0 2px}
+
+  /* forms: 16px stops iOS zoom, 52px+ targets */
+  .input,select.input,textarea.input{font-size:16px;min-height:54px;padding:14px 15px;border-radius:10px}
+  textarea.input{min-height:104px;line-height:1.55}
+  input[type=file].input{padding:12px 14px}
+  input[type=range]{height:44px;margin-top:2px}
+  .field{margin-bottom:16px}
+  .field label{font-size:14.5px}
+  .field .hint{font-size:13.5px}
+  .form-row{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .form-row .field{margin-bottom:16px}
+  .form-row .btn{width:100%}
+  .panel{padding:22px 18px;border-radius:12px;margin-bottom:18px}
+  .panel h2{font-size:20px}
+  .panel .panel-sub{font-size:15px}
+  .alert{font-size:15px;padding:14px 16px}
+
+  /* landing rows */
+  .strip-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:24px 18px;gap:22px 14px}
+  .strip-item .big{font-size:26px}
+  #models .card,#pricing .card{padding:26px 2px;gap:14px}
+  #pricing .price-big{font-size:38px}
+  #pricing .card .btn,#models .card .btn{width:100%;min-height:52px}
+  .check-list{font-size:15.5px;gap:11px}
+  .spec-list div{padding:11px 0;font-size:15px}
+  .cta-band{padding:38px 22px}
+  .cta-band .btn{width:100%}
+  .guide-step{padding:24px 18px}
+  .guide-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  .guide-actions .btn{width:100%}
+  .endpoint{font-size:13.5px;padding:14px;-webkit-overflow-scrolling:touch}
+  .docs-main h2{font-size:26px;margin:40px 0 12px}
+
+  /* console / keys / playground / buy credits */
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .stat{padding:18px 16px;border-radius:12px}
+  .stat .value{font-size:32px}
+  .stat .hint{font-size:13px}
+  .table-scroll{-webkit-overflow-scrolling:touch;border-radius:10px;
+    background:linear-gradient(90deg,#000 30%,transparent),linear-gradient(90deg,transparent,#000 70%) 100% 0,
+      radial-gradient(farthest-side at 0 50%,rgba(255,255,255,.16),transparent),
+      radial-gradient(farthest-side at 100% 50%,rgba(255,255,255,.16),transparent);
+    background-repeat:no-repeat;background-size:36px 100%,36px 100%,14px 100%,14px 100%;
+    background-attachment:local,local,scroll,scroll}
+  table{font-size:14.5px;min-width:600px}
+  th,td{padding:13px 14px}
+  td .btn{min-height:44px}
+  #paymentsBody [data-pack]{width:100%;justify-content:center;margin-bottom:2px}
+  #paymentsBody .panel>div[style]{display:grid!important;grid-template-columns:minmax(0,1fr)}
+  .empty{padding:40px 20px}
+  .empty .btn{width:100%}
+  .guest-gate{padding:40px 22px;margin:24px auto}
+  .guest-gate .row{display:grid;grid-template-columns:minmax(0,1fr)}
+  .guest-gate .row .btn{width:100%}
+  .pg-controls{grid-template-columns:minmax(0,1fr);gap:0}
+  .reply-box{padding:18px;min-height:180px}
+  .usage-chip{font-size:12.5px;padding:8px 12px}
+  .secret-box{display:grid;grid-template-columns:minmax(0,1fr)}
+  .secret-box .btn{width:100%}
+
+  /* admin */
+  .admin-panel{padding:20px 16px}
+  .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .admin-toolbar{top:112px;padding:10px;gap:9px}
+  .admin-seg button{min-height:48px;font-size:14.5px}
+  .admin-toolbar .input{min-height:52px;font-size:16px}
+  .admin-toolbar #adminUserSearch,.admin-toolbar #adminUserSort{flex:1 1 100%}
+  .admin-card{padding:18px 16px}
+  .admin-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .admin-actions .btn{min-height:48px;width:100%}
+  .admin-actions .grow{grid-column:span 2}
+  .pay-proof{gap:13px}
+
+  /* auth: full-screen sheet, sticky submit above keyboard/home bar */
+  #authBackdrop{padding:0;align-items:stretch;justify-content:stretch;background:#000;backdrop-filter:none;-webkit-backdrop-filter:none}
+  #authBackdrop .auth-modal{width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;border:none;border-radius:0;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;
+    padding:calc(14px + env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 0 max(22px,env(safe-area-inset-left))}
+  .auth-top{margin-bottom:30px}
+  .auth-modal h2{font-size:34px}
+  .auth-modal .modal-sub{font-size:16px;margin-bottom:24px}
+  .auth-toggle button{min-height:52px}
+  .auth-modal .input{min-height:58px}
+  .auth-submit-wrap{position:sticky;bottom:0;margin:auto -22px 0;padding:16px 22px calc(16px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,transparent,#000 32%)}
+  .auth-modal #authSubmit{min-height:58px}
+  .auth-modal .fineprint{margin:16px 0 8px;text-align:left}
+  /* other modals become bottom sheets */
+  .modal-backdrop{padding:0;align-items:flex-end}
+  .modal{max-width:none;border-radius:18px 18px 0 0;max-height:92dvh;overflow-y:auto;
+    padding:26px 22px calc(26px + env(safe-area-inset-bottom))}
+  .modal .modal-close{width:44px;height:44px}
+  #toast{bottom:calc(20px + env(safe-area-inset-bottom));width:calc(100vw - 36px)}
+}
+@media(max-width:400px){
+  .credits-pill{display:none}
+}
+@media(max-width:380px){
+  .logo{font-size:16px;gap:8px}
+  .logo .api-tag{display:none}
+  .nav-right .btn{padding:10px 12px}
+  .credits-pill{padding:8px 10px}
+  .stat-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .admin-meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .auth-modal h2{font-size:31px}
+}
 </style>
 </head>
 <body>
@@ -678,27 +880,37 @@ h1{font-size:clamp(44px,5.2vw,64px)}
 <main id="app"></main>
 
 <div class="modal-backdrop" id="authBackdrop" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-  <div class="modal">
-    <button class="modal-close" id="authClose" aria-label="Close">&times;</button>
-    <div class="logo"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></div>
+  <div class="modal auth-modal">
+    <div class="auth-top">
+      <div class="logo"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></div>
+      <button class="modal-close" id="authClose" aria-label="Close">&times;</button>
+    </div>
     <h2 id="authTitle">Create your account</h2>
     <p class="modal-sub" id="authSub">Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.</p>
-    <div class="auth-toggle" role="tablist">
-      <button type="button" id="tabSignup" class="active">Sign up</button>
-      <button type="button" id="tabLogin">Log in</button>
+    <div class="auth-toggle" role="tablist" aria-label="Account">
+      <button type="button" id="tabSignup" class="active" role="tab" aria-selected="true">Sign up</button>
+      <button type="button" id="tabLogin" role="tab" aria-selected="false">Log in</button>
     </div>
     <div class="alert error" id="authError" role="alert"></div>
     <form id="authForm" novalidate>
       <div class="field">
         <label for="authEmail">Email</label>
-        <input class="input" id="authEmail" type="email" autocomplete="email" placeholder="you@company.com" required>
+        <input class="input" id="authEmail" type="email" name="email" autocomplete="email" inputmode="email"
+          autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="you@company.com" required>
       </div>
       <div class="field">
         <label for="authPassword">Password</label>
-        <input class="input" id="authPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" required>
+        <div class="password-wrap">
+          <input class="input" id="authPassword" type="password" name="password" autocomplete="new-password"
+            autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" minlength="8"
+            placeholder="At least 8 characters" aria-describedby="authPassHint" required>
+          <button type="button" class="password-toggle" id="authPassToggle" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
         <p class="hint" id="authPassHint">Use at least 8 characters.</p>
       </div>
-      <button class="btn btn-primary btn-lg" type="submit" id="authSubmit">Create account</button>
+      <div class="auth-submit-wrap">
+        <button class="btn btn-primary btn-lg" type="submit" id="authSubmit">Create account</button>
+      </div>
     </form>
     <p class="fineprint">Heads up: there is no email verification or password reset yet, so double-check your email and keep your password somewhere safe.</p>
   </div>
@@ -1255,11 +1467,13 @@ function landingHTML(){
 
   '<section class="block" id="doomgpt-app"><div class="wrap">' +
     '<p class="kicker">DoomGPT App</p><h2>Chat with DoomGPT, anywhere.</h2>' +
-    '<p class="section-sub">Prefer chatting to coding? Open the DoomGPT app in your browser, or install this site on your phone home screen for one-tap access to your console, keys and credits.</p>' +
-    '<div class="guide-actions">' +
-      '<a class="btn btn-primary btn-lg" href="https://doomgptapp.domxdev.workers.dev/" target="_blank" rel="noopener">Open the app</a>' +
-      '<button type="button" class="btn btn-ghost btn-lg" id="installAppBtn">Install / Download app</button>' +
+    '<p class="section-sub">Prefer chatting to coding? Download the DoomGPT AI app at <b style="color:var(--text)">doom.zone.id</b>, open it in your browser, or install this site on your phone home screen for one-tap access to your console, keys and credits.</p>' +
+    '<div class="guide-actions app-actions">' +
+      '<a class="btn btn-primary btn-lg" id="downloadAppBtn" href="https://doom.zone.id/" target="_blank" rel="noopener">Download DoomGPT AI app</a>' +
+      '<a class="btn btn-ghost btn-lg" href="https://doomgptapp.domxdev.workers.dev/" target="_blank" rel="noopener">Open the app</a>' +
+      '<button type="button" class="btn btn-ghost btn-lg" id="installAppBtn">Install this site</button>' +
     "</div>" +
+    '<p class="hero-note"><span>App download: <b>doom.zone.id</b></span></p>' +
     '<p class="hero-note" id="installHint"><span>On iPhone: tap Share, then <b>Add to Home Screen</b>. On Android: tap Install above, or use the browser menu.</span></p>' +
   "</div></section>" +
   '<section class="block"><div class="wrap"><div class="cta-band">' +
@@ -2046,23 +2260,47 @@ var authMode = "signup";
 function openAuth(mode){
   setAuthMode(mode || "signup");
   document.getElementById("authBackdrop").classList.add("open");
-  setTimeout(function(){ document.getElementById("authEmail").focus(); }, 60);
+  document.body.classList.add("modal-open");
+  /* On phones, autofocusing pops the keyboard over the sheet before the
+     user has seen it — only autofocus where there is a real keyboard. */
+  if(window.matchMedia("(min-width: 681px) and (pointer: fine)").matches){
+    setTimeout(function(){ document.getElementById("authEmail").focus(); }, 60);
+  }
 }
-function closeAuth(){ document.getElementById("authBackdrop").classList.remove("open"); }
+function closeAuth(){
+  document.getElementById("authBackdrop").classList.remove("open");
+  document.body.classList.remove("modal-open");
+}
 function setAuthMode(mode){
   authMode = mode;
   var signup = mode === "signup";
   document.getElementById("tabSignup").classList.toggle("active", signup);
   document.getElementById("tabLogin").classList.toggle("active", !signup);
+  document.getElementById("tabSignup").setAttribute("aria-selected", signup ? "true" : "false");
+  document.getElementById("tabLogin").setAttribute("aria-selected", signup ? "false" : "true");
   document.getElementById("authTitle").textContent = signup ? "Create your account" : "Welcome back";
   document.getElementById("authSub").innerHTML = signup
     ? 'Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.'
     : "Log in to your console, keys, and playground.";
   document.getElementById("authSubmit").textContent = signup ? "Create account" : "Log in";
-  document.getElementById("authPassword").setAttribute("autocomplete", signup ? "new-password" : "current-password");
+  var pass = document.getElementById("authPassword");
+  pass.setAttribute("autocomplete", signup ? "new-password" : "current-password");
+  pass.placeholder = signup ? "At least 8 characters" : "Your password";
+  pass.removeAttribute("aria-invalid");
+  document.getElementById("authEmail").removeAttribute("aria-invalid");
   document.getElementById("authPassHint").textContent = signup ? "Use at least 8 characters." : "";
+  document.getElementById("authPassHint").style.display = signup ? "" : "none";
   document.getElementById("authError").classList.remove("show");
 }
+document.getElementById("authPassToggle").addEventListener("click", function(){
+  var pass = document.getElementById("authPassword");
+  var show = pass.type === "password";
+  pass.type = show ? "text" : "password";
+  this.textContent = show ? "Hide" : "Show";
+  this.setAttribute("aria-pressed", show ? "true" : "false");
+  this.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  pass.focus();
+});
 document.getElementById("tabSignup").addEventListener("click", function(){ setAuthMode("signup"); });
 document.getElementById("tabLogin").addEventListener("click", function(){ setAuthMode("login"); });
 document.getElementById("authClose").addEventListener("click", closeAuth);
@@ -2092,16 +2330,29 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
   var errBox = document.getElementById("authError");
   var btn = document.getElementById("authSubmit");
   errBox.classList.remove("show");
-  function fail(msg){ errBox.textContent = msg; errBox.classList.add("show"); }
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email address.");
-  if(authMode === "signup" && password.length < 8) return fail("Password must be at least 8 characters.");
-  if(!password) return fail("Enter your password.");
+  function fail(msg, fieldId){
+    errBox.textContent = msg; errBox.classList.add("show");
+    ["authEmail","authPassword"].forEach(function(id){
+      var el = document.getElementById(id);
+      if(id === fieldId) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+    });
+    /* Keep the error on screen even with the phone keyboard open. */
+    errBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if(fieldId) document.getElementById(fieldId).focus({ preventScroll: true });
+  }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email address.", "authEmail");
+  if(authMode === "signup" && password.length < 8) return fail("Password must be at least 8 characters.", "authPassword");
+  if(!password) return fail("Enter your password.", "authPassword");
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> ' + (authMode === "signup" ? "Creating account…" : "Logging in…");
   try{
     var data = await api("/api/auth/" + authMode, { method: "POST", body: { email: email, password: password } });
     state.user = data.user;
-    document.getElementById("authPassword").value = "";
+    var pw = document.getElementById("authPassword");
+    pw.value = ""; pw.type = "password";
+    var pwToggle = document.getElementById("authPassToggle");
+    pwToggle.textContent = "Show"; pwToggle.setAttribute("aria-pressed", "false");
+    pwToggle.setAttribute("aria-label", "Show password");
     closeAuth(); renderNav();
     if(authMode === "signup"){
       toast("Account created — buy credits to start.");
@@ -2113,7 +2364,8 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
       else location.hash = "#/console";
     }
   }catch(e){
-    fail(friendlyError(e));
+    fail(e && e.status === 401 ? "Invalid email or password. Check both and try again." : friendlyError(e),
+         e && e.status === 401 ? "authPassword" : null);
   }finally{
     btn.disabled = false;
     btn.textContent = authMode === "signup" ? "Create account" : "Log in";
