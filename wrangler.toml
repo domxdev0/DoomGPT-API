@@ -48,3 +48,16 @@ binding = "AI"
 # UPSTREAM_API_KEY secret here.
 [vars]
 UPSTREAM_BASE_URL = "https://doomapi.2gpt.workers.dev"
+
+# Bank-transfer payments (manual confirmation). The receiving account is
+# NOT configured here: this file is pushed to the public GitHub repo, so
+# BANK_NAME, BANK_ACCOUNT_NUMBER and BANK_ACCOUNT_NAME must be set as
+# encrypted Secrets in the Cloudflare dashboard (Pages project -> Settings
+# -> Variables and Secrets -> Encrypt) or via `wrangler pages secret put`.
+# Never put the account number/name in this file or in code. While any
+# BANK_* secret is missing, order creation returns 503
+# PAYMENTS_NOT_CONFIGURED. NGN_PER_USD converts the USD pack price
+# ($5/$10/$50) to the naira transfer amount. ADMIN_EMAIL is the signed-in
+# account that can approve/reject orders in the console.
+NGN_PER_USD = "1500"
+ADMIN_EMAIL = "domxdev0@gmail.com"

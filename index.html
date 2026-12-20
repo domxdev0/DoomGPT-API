@@ -443,7 +443,7 @@ async function api(path, opts){
 }
 function friendlyError(e){
   if(e && e.status === 401) return "Your session has expired. Please log in again.";
-  if(e && e.status === 402) return "You're out of credits. Top-ups are coming soon — your free credits refresh only with a new account for now.";
+  if(e && e.status === 402) return "You're out of credits. Buy more credits by bank transfer in your console.";
   if(e && e.status === 429) return "Rate limit reached (20 requests per minute). Wait a few seconds and try again.";
   return (e && e.message) || "Something went wrong. Please try again.";
 }
@@ -692,7 +692,7 @@ function footerHTML(){
       '<a class="logo" href="#/"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></a>' +
       '<nav><a href="#/how-to-use">How to use</a><a href="#/docs">Docs</a><a href="#/pricing">Pricing</a><a href="#/playground">Playground</a><a href="#/console">Console</a><a href="#/keys">API keys</a></nav>' +
     "</div>" +
-    '<p class="footer-note">DoomGPT API is a text-AI developer platform. Pricing is in USD. Paid checkout is coming soon — every new account starts with 100 free credits, no card required.</p>' +
+    '<p class="footer-note">DoomGPT API is a text-AI developer platform. Pricing is in USD. Every new account starts with 100 free credits, no card required. Top up anytime by bank transfer from your console — credits are added after manual confirmation.</p>' +
     "</div></footer>";
 }
 
@@ -742,7 +742,7 @@ function guideHTML(){
     /* Step 1 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">1</div><div>' +
       '<h3>Sign up free</h3>' +
-      '<p>Create an account with your email and a password. Every new account gets <b>100 free credits</b> right away — no card required. Paid checkout is coming soon, so your free credits are how you start today.</p>' +
+      '<p>Create an account with your email and a password. Every new account gets <b>100 free credits</b> right away — no card required. When you need more, top up by bank transfer from your console.</p>' +
       '<div class="guide-actions">' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
@@ -788,7 +788,7 @@ function guideHTML(){
     /* Step 5 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">5</div><div>' +
       '<h3>Check your credits and models</h3>' +
-      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. Your 100 free credits cover roughly 100,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Extra credits will cost $0.01 each when checkout opens.</p>' +
+      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. Your 100 free credits cover roughly 100,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Extra credits cost $0.01 each, paid by bank transfer from your console (manual confirmation).</p>' +
       '<p style="margin-top:16px"><b style="color:var(--text)">Check your balance</b> with <code>GET /v1/usage</code>:</p>' +
     '</div></div>' +
     snippetHTML("guideUsageCode", usageExample) +
@@ -803,7 +803,7 @@ function guideHTML(){
     '</div></div>' +
     '<div class="table-scroll" style="margin-top:20px"><table class="guide-table"><thead><tr><th>Status</th><th>What it means</th><th>What to do</th></tr></thead><tbody>' +
       '<tr><td class="mono">401</td><td>Invalid, missing, or revoked API key.</td><td>Check the <code>Authorization: Bearer sk-doom-…</code> header, or generate a new key.</td></tr>' +
-      '<tr><td class="mono">402</td><td>You are out of credits.</td><td>Paid top-ups are coming soon. Check your balance with <code>GET /v1/usage</code>.</td></tr>' +
+      '<tr><td class="mono">402</td><td>You are out of credits.</td><td>Top up by bank transfer in your console. Check your balance with <code>GET /v1/usage</code>.</td></tr>' +
       '<tr><td class="mono">429</td><td>Too many requests — over 20 per minute for this key.</td><td>Wait a minute, then try again. Slow down loops in your code.</td></tr>' +
       '<tr><td class="mono">400</td><td>Bad request: wrong model name, missing messages, or <code>stream: true</code> (streaming is not supported yet).</td><td>Compare your request with the Step 3 example and read the error message.</td></tr>' +
       '<tr><td class="mono">502</td><td>The model could not answer this time. <b>You are not charged.</b></td><td>Wait a few seconds and retry the same request.</td></tr>' +
@@ -900,8 +900,10 @@ function landingHTML(){
       '<div class="card"><div class="model-name">Pay as you go</div>' +
         '<div class="price-big">$0.01 <small>/ credit</small></div>' +
         '<ul class="check-list"><li>$10 per 1,000 credits — that\'s 1M tokens</li><li>Same rate for both models</li><li>Credits charged only on success</li><li>Balance never goes negative</li><li>Top up when you need more</li></ul>' +
-        '<button type="button" class="btn btn-ghost" disabled>Checkout coming soon</button>' +
-        '<p class="soon-note">Paid checkout isn\'t live yet. Your 100 free credits work today, and we\'ll announce top-ups here when they open.</p>' +
+        (state.user
+          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          : '<button type="button" class="btn btn-primary" id="pricingBuyBtn">Sign up to buy credits</button>') +
+        '<p class="soon-note">Top up by bank transfer: 500 credits $5 · 1,000 credits $10 · 5,000 credits $50 (naira equivalent shown in the console). Credits are added after we manually confirm your transfer.</p>' +
       "</div>" +
     "</div></div></section>" +
 
@@ -912,7 +914,7 @@ function landingHTML(){
       "<details><summary>Is streaming supported?</summary><p>Not yet. Sending <code>stream: true</code> returns a <code>400 stream_not_supported</code> error today. Responses come back as a single JSON completion. Streaming is on the roadmap.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
-      "<details><summary>Can I pay for more credits?</summary><p>Not quite yet — checkout is coming soon at $0.01 per credit ($10 per 1,000 credits / 1M tokens). Until then, every account starts with 100 free credits and no card is required.</p></details>" +
+      "<details><summary>Can I pay for more credits?</summary><p>Yes — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and credits are added after we manually confirm the transfer.</p></details>" +
       "<details><summary>Is the API OpenAI-compatible?</summary><p>Yes, for chat completions. <code>POST /v1/chat/completions</code> accepts the familiar <code>model</code> + <code>messages</code> shape and returns <code>choices[0].message.content</code> with a <code>usage</code> block, so existing client code needs only a new base URL, key, and model name.</p></details>" +
     "</div></div></section>" +
 
@@ -952,6 +954,8 @@ function guestGateHTML(title, text){
     "</div></div>" + footerHTML();
 }
 function bindGuestGate(){
+  var buyBtn = document.getElementById("pricingBuyBtn");
+  if(buyBtn) buyBtn.addEventListener("click", function(){ openAuth("signup"); });
   app.querySelectorAll("[data-open-auth]").forEach(function(b){
     b.addEventListener("click", function(){ openAuth(b.getAttribute("data-open-auth")); });
   });
@@ -992,15 +996,143 @@ async function renderConsole(){
     document.getElementById("consoleBody").innerHTML =
       '<div class="stat-grid">' +
         '<div class="stat hero-stat"><div class="label">Credits remaining</div><div class="value" id="consoleCredits">' + fmt(u.credits) +
-          '</div><div class="hint">≈ ' + fmt(u.credits * 1000) + ' tokens · top-ups coming soon</div></div>' +
+          '</div><div class="hint">≈ ' + fmt(u.credits * 1000) + ' tokens · top up by bank transfer below</div></div>' +
         '<div class="stat"><div class="label">Total requests</div><div class="value">' + fmt(u.total_requests) + '</div><div class="hint">API + playground</div></div>' +
         '<div class="stat"><div class="label">Total tokens</div><div class="value">' + fmt(u.total_tokens) + '</div><div class="hint">Prompt + completion</div></div>' +
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
+      '<div id="paymentsBody"></div><div id="adminPaymentsBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
+    loadPayments();
+    loadAdminPayments();
   }catch(e){
     document.getElementById("consoleBody").innerHTML =
       '<div class="alert error show">' + esc(friendlyError(e)) + "</div>";
+  }
+}
+
+var currentOrder = null;
+function fmtNgn(n){ return "₦" + fmt(n); }
+function orderBadge(status){
+  var cls = status === "approved" ? "ok" : (status === "rejected" ? "err" : "grey");
+  var label = status === "pending" ? "Awaiting transfer" : status === "submitted" ? "Confirming payment" : status;
+  return '<span class="status ' + cls + '">' + esc(label) + "</span>";
+}
+async function loadPayments(){
+  var body = document.getElementById("paymentsBody");
+  if(!body) return;
+  try{
+    var data = await api("/api/payments/orders");
+    var packs = (data.packs || []).map(function(pk){
+      return '<button type="button" class="btn btn-ghost" data-pack="' + pk.credits + '">' +
+        fmt(pk.credits) + " credits — $" + pk.amount_usd + " (" + fmtNgn(pk.amount_ngn) + ")</button>";
+    }).join(" ");
+    var orders = data.orders || [];
+    if(!currentOrder){
+      currentOrder = orders.find(function(o){ return o.status === "pending" || o.status === "submitted"; }) || null;
+    }
+    var rows = orders.map(function(o){
+      return "<tr><td class=\"mono\">" + esc(o.reference) + "</td><td>" + fmt(o.pack_credits) + " credits</td>" +
+        "<td>" + fmtNgn(o.amount_ngn) + " ($" + o.amount_usd + ")</td><td>" + orderBadge(o.status) + "</td>" +
+        "<td>" + esc(fmtDate(o.created_at)) + "</td></tr>";
+    }).join("");
+    body.innerHTML =
+      '<div class="panel"><h2>Buy credits — bank transfer</h2>' +
+      '<p class="panel-sub">Pick a pack, transfer the naira amount to the account shown, use your order reference as the narration, then submit your sender details. Credits are added after we manually confirm your transfer.</p>' +
+      (data.payments_configured ? "" : '<div class="alert error show">Bank-transfer payments are not configured yet — please check back soon.</div>') +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">' + packs + "</div>" +
+      '<div id="orderDetail"></div>' +
+      (rows ? '<h3 style="margin:18px 0 10px">Your payment orders</h3><div class="table-scroll"><table><thead><tr><th>Reference</th><th>Pack</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
+      "</div>";
+    body.querySelectorAll("[data-pack]").forEach(function(btn){
+      btn.addEventListener("click", async function(){
+        btn.disabled = true;
+        try{
+          var res = await api("/api/payments/orders", { method: "POST", body: { credits: Number(btn.getAttribute("data-pack")) } });
+          currentOrder = res.order;
+          toast("Order created — transfer using reference " + currentOrder.reference);
+          await loadPayments();
+        }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
+      });
+    });
+    renderOrderDetail();
+  }catch(e){
+    body.innerHTML = '<div class="panel"><h2>Buy credits — bank transfer</h2><div class="alert error show">' + esc(friendlyError(e)) + "</div></div>";
+  }
+}
+function renderOrderDetail(){
+  var el = document.getElementById("orderDetail");
+  if(!el) return;
+  var o = currentOrder;
+  if(!o || (o.status !== "pending" && o.status !== "submitted")){ el.innerHTML = ""; return; }
+  var bank = o.bank || {};
+  el.innerHTML =
+    '<div class="alert info show"><b style="color:var(--text)">Transfer ' + fmtNgn(o.amount_ngn) + " for " + fmt(o.pack_credits) + ' credits</b><br>' +
+    "Bank: <b>" + esc(bank.bank_name || "") + "</b><br>" +
+    "Account number: <b class=\"mono\">" + esc(bank.account_number || "") + "</b><br>" +
+    "Narration / reference: <b class=\"mono\">" + esc(o.reference) + "</b><br>" +
+    esc(o.instructions || "") + "</div>" +
+    (o.status === "submitted"
+      ? '<p style="color:var(--muted)">Thanks — we are confirming your transfer manually. Your credits will appear here once approved.</p>'
+      : '<form id="paymentSubmitForm"><div class="form-row">' +
+        '<div class="field"><label for="senderName">Sender name</label><input class="input" id="senderName" required maxlength="120" placeholder="Name on your bank account"></div>' +
+        '<div class="field"><label for="senderBank">Sender bank</label><input class="input" id="senderBank" required maxlength="120" placeholder="e.g. GTBank"></div>' +
+        '<div class="field"><label for="transferRef">Transfer reference</label><input class="input" id="transferRef" required maxlength="120" placeholder="Reference from your bank app"></div>' +
+        '<button type="submit" class="btn btn-primary" id="paymentSubmitBtn">I have transferred</button></div></form>');
+  var form = document.getElementById("paymentSubmitForm");
+  if(form) form.addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var btn = document.getElementById("paymentSubmitBtn");
+    btn.disabled = true; btn.textContent = "Submitting…";
+    try{
+      var res = await api("/api/payments/orders/" + encodeURIComponent(o.id) + "/submit", { method: "POST", body: {
+        sender_name: document.getElementById("senderName").value.trim(),
+        sender_bank: document.getElementById("senderBank").value.trim(),
+        transfer_reference: document.getElementById("transferRef").value.trim()
+      }});
+      currentOrder = res.order;
+      toast("Submitted — we will confirm your transfer manually.");
+      await loadPayments();
+    }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "I have transferred"; }
+  });
+}
+async function loadAdminPayments(){
+  var body = document.getElementById("adminPaymentsBody");
+  if(!body) return;
+  try{
+    var data = await api("/api/admin/payments");
+    var orders = data.orders || [];
+    var rows = orders.map(function(o){
+      var actions = (o.status === "pending" || o.status === "submitted")
+        ? '<button type="button" class="btn btn-primary btn-sm" data-approve="' + esc(o.id) + '">Approve</button> ' +
+          '<button type="button" class="btn btn-danger btn-sm" data-reject="' + esc(o.id) + '">Reject</button>'
+        : "";
+      return "<tr><td class=\"mono\">" + esc(o.reference) + "</td><td>" + esc(o.user_email || "") + "</td>" +
+        "<td>" + fmt(o.pack_credits) + "</td><td>" + fmtNgn(o.amount_ngn) + "</td>" +
+        "<td>" + esc(o.sender_name || "—") + "<br><span style=\"color:var(--muted)\">" + esc(o.sender_bank || "") + " " + esc(o.transfer_reference || "") + "</span></td>" +
+        "<td>" + orderBadge(o.status) + "</td><td>" + actions + "</td></tr>";
+    }).join("");
+    body.innerHTML = '<div class="panel"><h2>Admin — bank-transfer payments</h2>' +
+      '<p class="panel-sub">Check your bank account for the transfer (match amount + reference narration), then approve to add credits.</p>' +
+      (rows ? '<div class="table-scroll"><table><thead><tr><th>Reference</th><th>User</th><th>Credits</th><th>Amount</th><th>Sender</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+            : '<p style="color:var(--muted)">No payment orders yet.</p>') + "</div>";
+    body.querySelectorAll("[data-approve],[data-reject]").forEach(function(btn){
+      btn.addEventListener("click", async function(){
+        var approve = btn.hasAttribute("data-approve");
+        var id = btn.getAttribute(approve ? "data-approve" : "data-reject");
+        if(!window.confirm(approve ? "Approve this payment and add the credits?" : "Reject this payment order?")) return;
+        btn.disabled = true;
+        try{
+          await api("/api/admin/payments/" + encodeURIComponent(id) + (approve ? "/approve" : "/reject"), { method: "POST", body: {} });
+          toast(approve ? "Approved — credits added." : "Rejected.");
+          currentOrder = null;
+          await loadAdminPayments();
+          await loadPayments();
+        }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
+      });
+    });
+  }catch(e){
+    body.innerHTML = ""; // non-admin: hide section
   }
 }
 
@@ -1279,14 +1411,14 @@ function renderDocs(){
       "<tr><td class=\"mono\">400</td><td class=\"mono\">invalid_request</td><td>Validation failed — check model, messages, temperature, and max_tokens.</td></tr>" +
       "<tr><td class=\"mono\">400</td><td class=\"mono\">stream_not_supported</td><td>Streaming isn't available yet; omit <code>stream</code> or set it to false.</td></tr>" +
       "<tr><td class=\"mono\">401</td><td class=\"mono\">invalid_api_key</td><td>Missing, unknown, or revoked key.</td></tr>" +
-      "<tr><td class=\"mono\">402</td><td class=\"mono\">insufficient_credits</td><td>Your balance is 0. Top-ups are coming soon.</td></tr>" +
+      "<tr><td class=\"mono\">402</td><td class=\"mono\">insufficient_credits</td><td>Your balance is 0. Top up by bank transfer in your console.</td></tr>" +
       "<tr><td class=\"mono\">429</td><td class=\"mono\">rate_limit_exceeded</td><td>Over 20 requests/minute for this key. Back off and retry.</td></tr>" +
       "<tr><td class=\"mono\">502</td><td class=\"mono\">upstream_error</td><td>The model provider failed. You are not charged — retry shortly.</td></tr>" +
       "</tbody></table></div>" +
 
       '<h2 id="doc-limits">Limits &amp; credits</h2>' +
       "<ul>" +
-      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts get 100 free credits. Paid credits will be $0.01 each ($10 per 1,000 credits / 1M tokens); checkout is coming soon.</li>" +
+      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts get 100 free credits. Paid credits are $0.01 each ($10 per 1,000 credits / 1M tokens), bought by bank transfer in the console with manual confirmation.</li>" +
       "<li><b style=\"color:var(--text)\">Charging:</b> only successful requests are charged. Upstream failures cost nothing, and your balance never goes negative.</li>" +
       "<li><b style=\"color:var(--text)\">Rate limit:</b> 20 requests per minute per API key (429 beyond that).</li>" +
       "<li><b style=\"color:var(--text)\">Request caps:</b> max_tokens default 512, max 2,048 · up to 50 messages · up to 32,000 total message characters · temperature 0–2 (accepted for OpenAI compatibility; effect varies by model).</li>" +

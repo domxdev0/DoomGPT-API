@@ -248,6 +248,23 @@ function ensureSchema(db) {
           created_at INTEGER NOT NULL
         )`),
         db.prepare(`CREATE INDEX IF NOT EXISTS idx_auth_attempts_lookup ON auth_attempts(email, ip_hash, created_at)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS payment_orders (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id),
+          reference TEXT NOT NULL UNIQUE,
+          pack_credits INTEGER NOT NULL,
+          amount_usd_cents INTEGER NOT NULL,
+          amount_ngn INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          sender_name TEXT,
+          sender_bank TEXT,
+          transfer_reference TEXT,
+          created_at INTEGER NOT NULL,
+          submitted_at INTEGER,
+          decided_at INTEGER
+        )`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, created_at DESC)`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_payment_orders_status ON payment_orders(status, created_at DESC)`),
       ]);
     })();
     // Don't cache a failed init — the next request should retry.
@@ -975,6 +992,221 @@ async function handleDeleteKey(request, env, keyId) {
   return jsonResponse(200, { ok: true, deleted: true });
 }
 
+// ---------------------------------------------------------------------------
+// Bank-transfer payments (manual confirmation by admin)
+// ---------------------------------------------------------------------------
+
+const CREDIT_PACKS = { 500: 500, 1000: 1000, 5000: 5000 }; // credits -> USD cents
+
+function bankDetails(env) {
+  const bank = {
+    bank_name: String(env.BANK_NAME || "").trim(),
+    account_number: String(env.BANK_ACCOUNT_NUMBER || "").trim(),
+  };
+  // Account name is kept server-side only (BANK_ACCOUNT_NAME secret) for
+  // admin verification; buyers see only bank + account number.
+  return bank.bank_name && bank.account_number ? bank : null;
+}
+
+function ngnPerUsd(env) {
+  const n = Number(env.NGN_PER_USD);
+  return Number.isFinite(n) && n > 0 ? n : 1500;
+}
+
+function publicOrder(row, env, { includeBank = false, userEmail = null } = {}) {
+  const order = {
+    id: row.id,
+    reference: row.reference,
+    pack_credits: row.pack_credits,
+    amount_usd_cents: row.amount_usd_cents,
+    amount_usd: row.amount_usd_cents / 100,
+    amount_ngn: row.amount_ngn,
+    status: row.status,
+    sender_name: row.sender_name ?? null,
+    sender_bank: row.sender_bank ?? null,
+    transfer_reference: row.transfer_reference ?? null,
+    created_at: row.created_at,
+    submitted_at: row.submitted_at ?? null,
+    decided_at: row.decided_at ?? null,
+  };
+  if (userEmail) order.user_email = userEmail;
+  if (includeBank) {
+    order.bank = bankDetails(env);
+    order.instructions =
+      `Transfer NGN ${row.amount_ngn.toLocaleString("en-NG")} to the account above and use ` +
+      `${row.reference} as the transfer narration/reference. Then submit your sender details ` +
+      `here so we can confirm manually and add ${row.pack_credits} credits.`;
+  }
+  return order;
+}
+
+function paymentReference() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(6);
+  let code = "";
+  for (const b of bytes) code += alphabet[b % alphabet.length];
+  return `DOOM-${code}`;
+}
+
+async function handleCreatePaymentOrder(request, env) {
+  const db = env.DB;
+  const user = await requireUser(request, db);
+  const body = await readJsonBody(request);
+  const credits = body.credits;
+  if (!Number.isInteger(credits) || !(credits in CREDIT_PACKS)) {
+    throw new HttpError(400, "Choose a credit pack: 500, 1000, or 5000 credits.", "INVALID_PACK");
+  }
+  if (!bankDetails(env)) {
+    throw new HttpError(
+      503,
+      "Bank-transfer payments are not configured yet. Please try again later.",
+      "PAYMENTS_NOT_CONFIGURED"
+    );
+  }
+  const amountUsdCents = CREDIT_PACKS[credits];
+  const amountNgn = Math.round((amountUsdCents / 100) * ngnPerUsd(env));
+  const now = Date.now();
+  // Retry on the (very unlikely) reference collision.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const id = crypto.randomUUID();
+    const reference = paymentReference();
+    try {
+      await db
+        .prepare(
+          `INSERT INTO payment_orders
+             (id, user_id, reference, pack_credits, amount_usd_cents, amount_ngn, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`
+        )
+        .bind(id, user.id, reference, credits, amountUsdCents, amountNgn, now)
+        .run();
+      const row = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(id).first();
+      return jsonResponse(201, { order: publicOrder(row, env, { includeBank: true }) });
+    } catch (err) {
+      if (!String(err && err.message).toLowerCase().includes("unique")) throw err;
+    }
+  }
+  throw new HttpError(500, "Could not create payment order. Please try again.", "ORDER_FAILED");
+}
+
+async function handleListPaymentOrders(request, env) {
+  const user = await requireUser(request, env.DB);
+  const { results } = await env.DB
+    .prepare("SELECT * FROM payment_orders WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50")
+    .bind(user.id)
+    .all();
+  return jsonResponse(200, {
+    orders: results.map((row) => publicOrder(row, env, { includeBank: row.status === "pending" || row.status === "submitted" })),
+    packs: Object.entries(CREDIT_PACKS).map(([credits, cents]) => ({
+      credits: Number(credits),
+      amount_usd: cents / 100,
+      amount_ngn: Math.round((cents / 100) * ngnPerUsd(env)),
+    })),
+    payments_configured: !!bankDetails(env),
+  });
+}
+
+function cleanField(value, label, max = 120) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new HttpError(400, `${label} is required.`, "INVALID_PAYMENT_SUBMISSION");
+  }
+  return value.trim().slice(0, max);
+}
+
+async function handleSubmitPaymentOrder(request, env, orderId) {
+  const db = env.DB;
+  const user = await requireUser(request, db);
+  const body = await readJsonBody(request);
+  const senderName = cleanField(body.sender_name, "Sender name");
+  const senderBank = cleanField(body.sender_bank, "Sender bank");
+  const transferReference = cleanField(body.transfer_reference, "Transfer reference");
+  const row = await db
+    .prepare("SELECT * FROM payment_orders WHERE id = ? AND user_id = ?")
+    .bind(orderId, user.id)
+    .first();
+  if (!row) throw new HttpError(404, "Payment order not found.", "ORDER_NOT_FOUND");
+  if (row.status === "approved" || row.status === "rejected") {
+    throw new HttpError(409, `This order has already been ${row.status}.`, "ORDER_DECIDED");
+  }
+  await db
+    .prepare(
+      `UPDATE payment_orders
+       SET status = 'submitted', sender_name = ?, sender_bank = ?, transfer_reference = ?, submitted_at = ?
+       WHERE id = ? AND user_id = ? AND status IN ('pending', 'submitted')`
+    )
+    .bind(senderName, senderBank, transferReference, Date.now(), orderId, user.id)
+    .run();
+  const updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  return jsonResponse(200, { order: publicOrder(updated, env, { includeBank: true }) });
+}
+
+async function requireAdmin(request, env) {
+  const user = await requireUser(request, env.DB);
+  const adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
+  if (!adminEmail || user.email.toLowerCase() !== adminEmail) {
+    // Hide admin surface from non-admins.
+    throw new HttpError(404, "Not found.", "NOT_FOUND");
+  }
+  return user;
+}
+
+async function handleAdminListPayments(request, env) {
+  await requireAdmin(request, env);
+  const { results } = await env.DB
+    .prepare(
+      `SELECT o.*, u.email AS user_email FROM payment_orders o
+       JOIN users u ON u.id = o.user_id
+       ORDER BY CASE o.status WHEN 'submitted' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+                o.created_at DESC, o.rowid DESC
+       LIMIT 100`
+    )
+    .all();
+  return jsonResponse(200, {
+    orders: results.map((row) => publicOrder(row, env, { userEmail: row.user_email })),
+  });
+}
+
+async function handleAdminDecidePayment(request, env, orderId, decision) {
+  await requireAdmin(request, env);
+  const db = env.DB;
+  const row = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  if (!row) throw new HttpError(404, "Payment order not found.", "ORDER_NOT_FOUND");
+  if (row.status === "approved" || row.status === "rejected") {
+    // Idempotent: deciding again never double-credits.
+    return jsonResponse(200, { order: publicOrder(row, env), already_decided: true });
+  }
+  const now = Date.now();
+  if (decision === "approved") {
+    // One transaction: claim the order (status transition is the lock) and
+    // credit the buyer only if this decision claimed it (decided_at match).
+    await db.batch([
+      db
+        .prepare(
+          "UPDATE payment_orders SET status = 'approved', decided_at = ? WHERE id = ? AND status IN ('pending', 'submitted')"
+        )
+        .bind(now, orderId),
+      db
+        .prepare(
+          `UPDATE users SET credits = credits + ? WHERE id = ?
+           AND EXISTS (SELECT 1 FROM payment_orders WHERE id = ? AND status = 'approved' AND decided_at = ?)`
+        )
+        .bind(row.pack_credits, row.user_id, orderId, now),
+    ]);
+  } else {
+    await db
+      .prepare(
+        "UPDATE payment_orders SET status = 'rejected', decided_at = ? WHERE id = ? AND status IN ('pending', 'submitted')"
+      )
+      .bind(now, orderId)
+      .run();
+  }
+  const updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  const buyer = await db.prepare("SELECT email, credits FROM users WHERE id = ?").bind(row.user_id).first();
+  return jsonResponse(200, {
+    order: publicOrder(updated, env, { userEmail: buyer ? buyer.email : null }),
+    buyer_credits: buyer ? buyer.credits : null,
+  });
+}
+
 async function usageTotals(db, userId) {
   const row = await db
     .prepare(
@@ -1136,6 +1368,27 @@ const API_ROUTES = [
     method: "DELETE",
     pattern: /^\/api\/keys\/([^/]+)$/,
     handler: (request, env, match) => handleRevokeKey(request, env, decodeURIComponent(match[1])),
+    needsDb: true,
+  },
+  { method: "POST", pattern: /^\/api\/payments\/orders$/, handler: handleCreatePaymentOrder, needsDb: true },
+  { method: "GET", pattern: /^\/api\/payments\/orders$/, handler: handleListPaymentOrders, needsDb: true },
+  {
+    method: "POST",
+    pattern: /^\/api\/payments\/orders\/([^/]+)\/submit$/,
+    handler: (request, env, match) => handleSubmitPaymentOrder(request, env, decodeURIComponent(match[1])),
+    needsDb: true,
+  },
+  { method: "GET", pattern: /^\/api\/admin\/payments$/, handler: handleAdminListPayments, needsDb: true },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/payments\/([^/]+)\/approve$/,
+    handler: (request, env, match) => handleAdminDecidePayment(request, env, decodeURIComponent(match[1]), "approved"),
+    needsDb: true,
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/payments\/([^/]+)\/reject$/,
+    handler: (request, env, match) => handleAdminDecidePayment(request, env, decodeURIComponent(match[1]), "rejected"),
     needsDb: true,
   },
   { method: "GET", pattern: /^\/api\/usage$/, handler: handleUsage, needsDb: true },
