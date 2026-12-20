@@ -1163,7 +1163,15 @@ function cleanField(value, label, max = 120) {
 }
 
 const MAX_PROOF_BYTES = Math.floor(1.5 * 1024 * 1024);
-const VISION_MODELS = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/llava-hf/llava-1.5-7b-hf"];
+// Workers AI vision models, in order. The first two take
+// { prompt, image: byte array }; Llama 4 Scout takes OpenAI-style
+// messages with an image_url. (Sending messages/image_url to the
+// 11B vision model is rejected by Workers AI.)
+const VISION_MODELS = [
+  "@cf/meta/llama-3.2-11b-vision-instruct",
+  "@cf/llava-hf/llava-1.5-7b-hf",
+  "@cf/meta/llama-4-scout-17b-16e-instruct",
+];
 
 function validateProofImage(value) {
   if (value === undefined || value === null || value === "") return null;
@@ -1213,9 +1221,17 @@ function extractJsonObject(text) {
 function aiResponseText(result) {
   if (!result) return null;
   if (typeof result.response === "string") return result.response;
+  if (result.response && typeof result.response === "object") return JSON.stringify(result.response);
   if (typeof result.result === "string") return result.result;
   const choice = Array.isArray(result.choices) ? result.choices[0] : null;
-  if (choice && choice.message && typeof choice.message.content === "string") return choice.message.content;
+  if (choice && choice.message) {
+    const content = choice.message.content;
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) {
+      const text = content.map((part) => (part && typeof part.text === "string" ? part.text : "")).join("");
+      if (text) return text;
+    }
+  }
   if (choice && typeof choice.text === "string") return choice.text;
   return null;
 }
@@ -1228,18 +1244,93 @@ function withTimeout(promise, ms) {
   ]).finally(() => clearTimeout(timer));
 }
 
+function aiErrorCategory(err) {
+  const msg = String((err && err.message) || err || "").toLowerCase();
+  if (msg.includes("timeout") || msg.includes("timed out")) return "timeout";
+  if (msg.includes("license") || msg.includes("agree") || msg.includes("terms")) return "license";
+  return "model error";
+}
+
+// Run one vision attempt. Meta models on Workers AI are license-gated:
+// the first call on an account fails asking to agree to the license, and
+// succeeds after a one-off run with the prompt "agree". Handle that by
+// agreeing once and retrying the original input.
+async function runVisionAttempt(env, attempt) {
+  try {
+    return await withTimeout(env.AI.run(attempt.model, attempt.input), 25000);
+  } catch (err) {
+    if (aiErrorCategory(err) !== "license") throw err;
+    await withTimeout(env.AI.run(attempt.model, attempt.agreeInput), 25000);
+    return withTimeout(env.AI.run(attempt.model, attempt.input), 25000);
+  }
+}
+
+function nameTokens(v) {
+  return String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ")
+    .filter((t) => t.length >= 2);
+}
+
+// Name match tolerant of ordering / extra middle names / initials dropped:
+// full normalized containment, or at least two shared name tokens
+// (one shared token is enough when the expected name has only one).
+function nameMatches(read, expected) {
+  const readTokens = nameTokens(read);
+  const expectedTokens = nameTokens(expected);
+  if (!readTokens.length || !expectedTokens.length) return false;
+  const readNorm = readTokens.join(" ");
+  const expectedNorm = expectedTokens.join(" ");
+  if (readNorm.includes(expectedNorm) || expectedNorm.includes(readNorm)) return true;
+  const readSet = new Set(readTokens);
+  const shared = expectedTokens.filter((t) => readSet.has(t)).length;
+  return shared >= Math.min(2, expectedTokens.length);
+}
+
+// Account match tolerant of masking: OPay receipts often show only part
+// of the recipient account (e.g. "0123****6789" or just the last 4).
+// A full-length number must match exactly; a shorter digit run (>= 4)
+// matches if it is the expected account's prefix or suffix, and a masked
+// value matches if its visible head/tail groups line up.
+function accountMatches(readValues, expectedAccount) {
+  if (!expectedAccount) return false;
+  for (const raw of readValues) {
+    if (raw === null || raw === undefined || raw === "") continue;
+    const text = String(raw);
+    const groups = text.match(/\d+/g) || [];
+    const digits = groups.join("");
+    if (!digits) continue;
+    if (digits === expectedAccount) return true;
+    const masked = /[*•·xX]/.test(text);
+    if (masked && groups.length >= 2 && digits.length >= 4 &&
+        expectedAccount.startsWith(groups[0]) &&
+        expectedAccount.endsWith(groups[groups.length - 1])) {
+      return true;
+    }
+    if (digits.length >= 4 && digits.length < expectedAccount.length &&
+        (expectedAccount.startsWith(digits) || expectedAccount.endsWith(digits))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Ask a vision model to read the transfer screenshot. Returns
 // { ai_status, ai_detail, autoApprove } — never throws.
 async function verifyProofWithAi(env, order, proofImage, senderName) {
   if (!env.AI || typeof env.AI.run !== "function") {
-    return { ai_status: "unavailable", ai_detail: "AI check unavailable — admin to confirm manually.", autoApprove: false };
+    return { ai_status: "unavailable", ai_detail: "AI check unavailable (no AI binding) — admin to confirm manually.", autoApprove: false };
   }
   const prompt =
-    "This is a bank transfer receipt screenshot. Extract the transfer details and reply with ONLY a JSON object, no other text: " +
-    '{"amount_ngn": number or null, "recipient_account_number": string or null, "recipient_name": string or null, ' +
-    '"reference": string or null, "narration": string or null, "sender_name": string or null, "bank": string or null, ' +
+    "This is a bank transfer receipt screenshot (often from OPay or another Nigerian bank app). " +
+    "Extract the transfer details and reply with ONLY a JSON object, no other text: " +
+    '{"amount_ngn": number or null, "recipient_account_number": string or null, ' +
+    '"masked_account_digits": string or null, "recipient_name": string or null, ' +
+    '"recipient_bank": string or null, "reference": string or null, "narration": string or null, ' +
+    '"transaction_id": string or null, "sender_name": string or null, "sender_bank": string or null, ' +
     '"date": string or null, "success": boolean}. ' +
-    "amount_ngn is the amount transferred in naira. reference/narration is any payment reference or narration text shown. " +
+    "amount_ngn is the amount transferred in naira. masked_account_digits is the recipient account " +
+    "number exactly as shown, including any masking characters (for example 0123****6789), or null if " +
+    "the full number is shown in recipient_account_number. reference/narration is any payment reference " +
+    "or narration text shown; transaction_id is the bank/OPay transaction ID or session ID if shown. " +
     "success is true only if the receipt shows a successful/completed transfer.";
   const b64 = proofImage.split(",")[1] || "";
   let imageBytes = null;
@@ -1247,61 +1338,90 @@ async function verifyProofWithAi(env, order, proofImage, senderName) {
     const bin = atob(b64);
     imageBytes = Array.from(bin, (c) => c.charCodeAt(0));
   } catch { /* messages format below still works */ }
+  const byteInput = { prompt, image: imageBytes, max_tokens: 512 };
   const attempts = [
-    { model: VISION_MODELS[0], input: { messages: [{ role: "user", content: [
-      { type: "text", text: prompt },
-      { type: "image_url", image_url: { url: proofImage } },
-    ] }], max_tokens: 512 } },
-    { model: VISION_MODELS[1], input: { prompt, image: imageBytes, max_tokens: 512 } },
+    // Workers AI image-to-text format for the 11B vision + llava models.
+    { model: VISION_MODELS[0], input: byteInput, agreeInput: { prompt: "agree" } },
+    { model: VISION_MODELS[1], input: byteInput, agreeInput: { prompt: "agree" } },
+    // Llama 4 Scout accepts OpenAI-style messages with image_url.
+    { model: VISION_MODELS[2],
+      input: { messages: [{ role: "user", content: [
+        { type: "text", text: prompt },
+        { type: "image_url", image_url: { url: proofImage } },
+      ] }], max_tokens: 512 },
+      agreeInput: { messages: [{ role: "user", content: "agree" }] } },
   ];
   let parsed = null;
   let anyResponse = false;
+  let lastErrorCategory = null;
   for (const attempt of attempts) {
+    if (attempt.input.image === null && attempt.model !== VISION_MODELS[2]) continue;
     try {
-      const result = await withTimeout(env.AI.run(attempt.model, attempt.input), 25000);
+      const result = await runVisionAttempt(env, attempt);
       const text = aiResponseText(result);
       if (text) anyResponse = true;
       parsed = extractJsonObject(text);
       if (parsed) break;
-    } catch { /* try fallback model */ }
+    } catch (err) {
+      lastErrorCategory = aiErrorCategory(err);
+    }
   }
   if (!parsed) {
     return anyResponse
       ? { ai_status: "unreadable", ai_detail: "AI could not read the screenshot — admin to confirm manually.", autoApprove: false }
-      : { ai_status: "unavailable", ai_detail: "AI check unavailable — admin to confirm manually.", autoApprove: false };
+      : { ai_status: "unavailable",
+          ai_detail: `AI check unavailable (${lastErrorCategory || "model error"}) — admin to confirm manually.`,
+          autoApprove: false };
   }
   const amount = parseAmount(parsed.amount_ngn ?? parsed.amount);
-  const account = digitsOnly(parsed.recipient_account_number ?? parsed.account_number);
+  const accountRead = parsed.recipient_account_number ?? parsed.account_number;
+  const maskedRead = parsed.masked_account_digits;
+  const accountDigits = digitsOnly(accountRead) || digitsOnly(maskedRead);
   const expectedAccount = digitsOnly(env.BANK_ACCOUNT_NUMBER);
-  const refText = `${parsed.reference ?? ""} ${parsed.narration ?? ""}`.toUpperCase();
+  const recipientName = String(parsed.recipient_name ?? "").trim();
+  const refText = `${parsed.reference ?? ""} ${parsed.narration ?? ""} ${parsed.transaction_id ?? ""}`.toUpperCase();
   const amountMatch = amount !== null && amount === order.amount_ngn;
-  const accountMatch = !!account && !!expectedAccount && account === expectedAccount;
-  const refMatch = refText.includes(String(order.reference).toUpperCase());
+  const accountMatch = accountMatches([accountRead, maskedRead], expectedAccount);
+  const nameMatch = nameMatches(recipientName, env.BANK_ACCOUNT_NAME);
+  const submittedRef = String(order.transfer_reference ?? "").trim().toUpperCase();
+  const refMatch = refText.includes(String(order.reference).toUpperCase()) ||
+    (submittedRef.length >= 4 && refText.includes(submittedRef));
   const senderRead = String(parsed.sender_name ?? "").trim();
-  const senderMatch = !!senderRead && !!senderName &&
-    (senderRead.toLowerCase().includes(senderName.toLowerCase()) ||
-     senderName.toLowerCase().includes(senderRead.toLowerCase()));
-  const successOk = parsed.success !== false;
+  const senderMatch = nameMatches(senderRead, senderName);
+  const successRaw = parsed.success;
+  const successOk = !(successRaw === false ||
+    (typeof successRaw === "string" && /^(false|failed|pending|declined)$/i.test(successRaw.trim())));
   const read = `AI read amount ${amount === null ? "?" : "NGN " + amount.toLocaleString("en-NG")}` +
-    `, account ${account ? "…" + account.slice(-4) : "?"}` +
-    `, reference ${refMatch ? order.reference : (parsed.reference || parsed.narration || "?")}` +
+    `, account ${accountDigits ? "…" + accountDigits.slice(-4) : "?"}` +
+    `${recipientName ? ", recipient " + recipientName : ""}` +
+    `, reference ${refMatch ? order.reference : (parsed.reference || parsed.narration || parsed.transaction_id || "?")}` +
     `${senderRead ? ", sender " + senderRead : ""}.`;
-  if (amountMatch && accountMatch && successOk) {
-    const autoApprove = refMatch;
+  // Auto-approve needs the right amount to the right recipient, plus one
+  // corroborating signal (order reference / sender name / both account
+  // and recipient name). Receipts often mask the account and omit the
+  // narration, so no single field is mandatory beyond amount+recipient.
+  const autoApprove = amountMatch && successOk && (accountMatch || nameMatch) &&
+    (refMatch || senderMatch || (accountMatch && nameMatch));
+  if (autoApprove) {
     return {
       ai_status: "verified",
-      ai_detail: read + (autoApprove
-        ? " Amount, account and reference match — auto-approved by AI."
-        : " Amount and account match; reference not seen — admin to approve."),
-      autoApprove,
+      ai_detail: read + " Amount and recipient match — auto-approved by AI.",
+      autoApprove: true,
     };
   }
-  if (amount === null && !account) {
+  if (amountMatch && successOk && (accountMatch || nameMatch)) {
+    return {
+      ai_status: "verified",
+      ai_detail: read + " Amount and recipient match; no reference/sender corroboration — admin to approve.",
+      autoApprove: false,
+    };
+  }
+  if (amount === null && !accountDigits && !recipientName) {
     return { ai_status: "unreadable", ai_detail: read + " Key fields missing — admin to confirm manually.", autoApprove: false };
   }
   const problems = [];
   if (!amountMatch) problems.push(`amount does not match NGN ${order.amount_ngn.toLocaleString("en-NG")}`);
-  if (!accountMatch) problems.push("recipient account does not match");
+  if (!accountMatch && !nameMatch) problems.push("recipient account/name does not match");
   if (!successOk) problems.push("receipt does not show success");
   return { ai_status: "mismatch", ai_detail: read + " Mismatch: " + problems.join("; ") + ".", autoApprove: false };
 }
@@ -1416,6 +1536,35 @@ async function handleAdminDecidePayment(request, env, orderId, decision) {
   return jsonResponse(200, {
     order: publicOrder(updated, env, { userEmail: buyer ? buyer.email : null }),
     buyer_credits: buyer ? buyer.credits : null,
+  });
+}
+
+// Re-run the AI screenshot check on an order that is still awaiting a
+// decision (e.g. stuck after an AI outage or a matching fix). Updates the
+// stored verdict and auto-approves if the new verdict passes.
+async function handleAdminRecheckPaymentAi(request, env, orderId) {
+  await requireAdmin(request, env);
+  const db = env.DB;
+  const row = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  if (!row) throw new HttpError(404, "Payment order not found.", "ORDER_NOT_FOUND");
+  if (row.status === "approved" || row.status === "rejected") {
+    return jsonResponse(200, { order: publicOrder(row, env), already_decided: true });
+  }
+  if (!row.proof_image) {
+    throw new HttpError(400, "This order has no screenshot to re-check.", "NO_PROOF");
+  }
+  const verdict = await verifyProofWithAi(env, row, row.proof_image, row.sender_name);
+  await db
+    .prepare("UPDATE payment_orders SET ai_status = ?, ai_detail = ? WHERE id = ? AND status IN ('pending', 'submitted')")
+    .bind(verdict.ai_status, verdict.ai_detail, orderId)
+    .run();
+  if (verdict.autoApprove) await approveOrder(db, row, Date.now());
+  const updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  const buyer = await db.prepare("SELECT email, credits FROM users WHERE id = ?").bind(row.user_id).first();
+  return jsonResponse(200, {
+    order: publicOrder(updated, env, { userEmail: buyer ? buyer.email : null, includeProof: true }),
+    buyer_credits: buyer ? buyer.credits : null,
+    auto_approved: !!verdict.autoApprove && updated.status === "approved",
   });
 }
 
@@ -1788,6 +1937,12 @@ const API_ROUTES = [
     method: "POST",
     pattern: /^\/api\/admin\/payments\/([^/]+)\/reject$/,
     handler: (request, env, match) => handleAdminDecidePayment(request, env, decodeURIComponent(match[1]), "rejected"),
+    needsDb: true,
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/payments\/([^/]+)\/recheck-ai$/,
+    handler: (request, env, match) => handleAdminRecheckPaymentAi(request, env, decodeURIComponent(match[1])),
     needsDb: true,
   },
   { method: "GET", pattern: /^\/api\/usage$/, handler: handleUsage, needsDb: true },

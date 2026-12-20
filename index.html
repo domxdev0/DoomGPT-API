@@ -1455,6 +1455,7 @@ async function loadAdminPayments(){
     var cards = orders.map(function(o){
       var actions = (o.status === "pending" || o.status === "submitted")
         ? '<div class="admin-actions"><button type="button" class="btn btn-primary btn-sm grow" data-approve="' + esc(o.id) + '">Approve — add credits</button>' +
+          (o.proof_image ? '<button type="button" class="btn btn-ghost btn-sm" data-recheck="' + esc(o.id) + '">Re-check AI</button>' : "") +
           '<button type="button" class="btn btn-danger btn-sm" data-reject="' + esc(o.id) + '">Reject</button></div>'
         : "";
       var proof = o.proof_image
@@ -1478,12 +1479,27 @@ async function loadAdminPayments(){
     }).join("");
     body.innerHTML = '<div class="panel admin-panel">' +
       '<div class="admin-head"><div><h2>Admin — bank-transfer payments</h2>' +
-      '<p class="panel-sub">AI checks each screenshot against amount, account number and reference. Full matches auto-approve; check the rest against your bank alert, then approve to add credits.</p></div>' +
+      '<p class="panel-sub">AI checks each screenshot against amount and recipient (masked account numbers are OK). Matches auto-approve; use Re-check AI on a stuck order, or check it against your bank alert and approve manually.</p></div>' +
       '<span class="admin-count">' + fmt(pendingCount) + " awaiting decision</span></div>" +
       (cards ? '<div class="admin-cards">' + cards + "</div>"
              : '<div class="admin-empty"><b>No payment orders yet</b>When a user buys credits by bank transfer, their order appears here.</div>') + "</div>";
     body.querySelectorAll("[data-proof]").forEach(function(img){
       img.addEventListener("click", function(){ showProofImage(img.src); });
+    });
+    body.querySelectorAll("[data-recheck]").forEach(function(btn){
+      btn.addEventListener("click", async function(){
+        var id = btn.getAttribute("data-recheck");
+        btn.disabled = true;
+        btn.textContent = "Checking…";
+        try{
+          var res = await api("/api/admin/payments/" + encodeURIComponent(id) + "/recheck-ai", { method: "POST", body: {} });
+          toast(res.auto_approved ? "AI verified — approved, credits added."
+            : "AI re-checked: " + ((res.order && res.order.ai_status) || "done") + ".");
+          currentOrder = null;
+          await loadAdminPayments();
+          await loadPayments();
+        }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "Re-check AI"; }
+      });
     });
     body.querySelectorAll("[data-approve],[data-reject]").forEach(function(btn){
       btn.addEventListener("click", async function(){
