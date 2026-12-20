@@ -25,7 +25,7 @@ const SESSION_COOKIE = "doom_session";
 const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60; // 30 days
 const PBKDF2_ITERATIONS = 100000;
 const MAX_BODY_BYTES = 128 * 1024;
-const FREE_CREDITS = 100;
+const STARTING_CREDITS = 0; // pay as you enter: no free signup credits
 const MAX_ACTIVE_KEYS = 10;
 const KEY_PREFIX = "sk-doom-";
 const RATE_LIMIT_PER_MINUTE = 20;
@@ -206,7 +206,7 @@ function ensureSchema(db) {
           email TEXT NOT NULL UNIQUE,
           pass_hash TEXT NOT NULL,
           salt TEXT NOT NULL,
-          credits INTEGER NOT NULL DEFAULT ${FREE_CREDITS},
+          credits INTEGER NOT NULL DEFAULT ${STARTING_CREDITS},
           created_at INTEGER NOT NULL,
           banned_at INTEGER,
           subscription_status TEXT,
@@ -853,7 +853,7 @@ async function handleSignup(request, env) {
       .prepare(
         "INSERT INTO users (id, email, pass_hash, salt, credits, created_at) VALUES (?, ?, ?, ?, ?, ?)"
       )
-      .bind(id, email, passHash, salt, FREE_CREDITS, now)
+      .bind(id, email, passHash, salt, STARTING_CREDITS, now)
       .run();
   } catch (err) {
     if (String(err && err.message).includes("UNIQUE")) {
@@ -871,7 +871,7 @@ async function handleSignup(request, env) {
   const token = await createSession(db, id);
   return jsonResponse(
     201,
-    { user: { id, email, credits: FREE_CREDITS } },
+    { user: { id, email, credits: STARTING_CREDITS } },
     { "Set-Cookie": sessionCookieHeader(token) }
   );
 }

@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DoomGPT API — One API key. Powerful text AI for your app.</title>
-<meta name="description" content="DoomGPT API is a developer platform for text AI. Sign up, generate an API key, and call doomgpt-1 from your app with an OpenAI-compatible endpoint. Start with 100 free credits.">
+<meta name="description" content="DoomGPT API is a developer platform for text AI. Sign up, generate an API key, and call doomgpt-1 from your app with an OpenAI-compatible endpoint. Buy credits to start — packs from ₦7,500.">
 <link rel="canonical" href="https://api.doomgpt.prod.page/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://api.doomgpt.prod.page/">
 <meta property="og:site_name" content="DoomGPT API">
 <meta property="og:title" content="DoomGPT API — Powerful text AI for your app">
-<meta property="og:description" content="One API key. OpenAI-compatible chat completions, simple credit pricing, and 100 free credits to start.">
+<meta property="og:description" content="One API key. OpenAI-compatible chat completions, simple pay-as-you-go credit pricing, packs from ₦7,500.">
 <meta property="og:image" content="https://api.doomgpt.prod.page/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="DoomGPT API — Powerful text AI for your app">
-<meta name="twitter:description" content="One API key. OpenAI-compatible chat completions, simple credit pricing, and 100 free credits to start.">
+<meta name="twitter:description" content="One API key. OpenAI-compatible chat completions, simple pay-as-you-go credit pricing, packs from ₦7,500.">
 <meta name="twitter:image" content="https://api.doomgpt.prod.page/og.png">
 <meta name="theme-color" content="#050505">
 <link rel="icon" type="image/png" href="/favicon.png">
@@ -509,7 +509,7 @@ input[type=range]{width:100%;accent-color:var(--red-deep);margin-top:10px;height
     <button class="modal-close" id="authClose" aria-label="Close">&times;</button>
     <div class="logo"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></div>
     <h2 id="authTitle">Create your account</h2>
-    <p class="modal-sub" id="authSub">Start with <b style="color:var(--text)">100 free credits</b> — enough for roughly 100,000 tokens. No card required.</p>
+    <p class="modal-sub" id="authSub">Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.</p>
     <div class="auth-toggle" role="tablist">
       <button type="button" id="tabSignup" class="active">Sign up</button>
       <button type="button" id="tabLogin">Log in</button>
@@ -525,7 +525,7 @@ input[type=range]{width:100%;accent-color:var(--red-deep);margin-top:10px;height
         <input class="input" id="authPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" required>
         <p class="hint" id="authPassHint">Use at least 8 characters.</p>
       </div>
-      <button class="btn btn-primary btn-lg" type="submit" id="authSubmit">Sign up — get 100 free credits</button>
+      <button class="btn btn-primary btn-lg" type="submit" id="authSubmit">Create account</button>
     </form>
     <p class="fineprint">Heads up: there is no email verification or password reset yet, so double-check your email and keep your password somewhere safe.</p>
   </div>
@@ -847,7 +847,7 @@ function footerHTML(){
       '<a class="logo" href="#/"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></a>' +
       '<nav><a href="#/how-to-use">How to use</a><a href="#/docs">Docs</a><a href="#/pricing">Pricing</a><a href="#/playground">Playground</a><a href="#/console">Console</a><a href="#/keys">API keys</a></nav>' +
     "</div>" +
-    '<p class="footer-note">DoomGPT API is a text-AI developer platform. Pricing is in USD. Every new account starts with 100 free credits, no card required. Top up anytime by bank transfer from your console — credits are added after manual confirmation.</p>' +
+    '<p class="footer-note">DoomGPT API is a text-AI developer platform. Pricing is in USD. New accounts start at 0 credits — buy a credit pack by bank transfer from your console to start calling the API. Credits are added after payment confirmation.</p>' +
     "</div></footer>";
 }
 
@@ -896,12 +896,12 @@ function guideHTML(){
 
     /* Step 1 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">1</div><div>' +
-      '<h3>Sign up free</h3>' +
-      '<p>Create an account with your email and a password. Every new account gets <b>100 free credits</b> right away — no card required. When you need more, top up by bank transfer from your console.</p>' +
+      '<h3>Sign up</h3>' +
+      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦7,500 for 500 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call.</p>' +
       '<div class="guide-actions">' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
-          : '<button type="button" class="btn btn-primary" id="guideSignupBtn">Sign up free</button>') +
+          : '<button type="button" class="btn btn-primary" id="guideSignupBtn">Sign up to get started</button>') +
       '</div>' +
     '</div></div></div>' +
 
@@ -943,7 +943,7 @@ function guideHTML(){
     /* Step 5 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">5</div><div>' +
       '<h3>Check your credits and models</h3>' +
-      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. Your 100 free credits cover roughly 100,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Extra credits cost $0.01 each, paid by bank transfer from your console (manual confirmation).</p>' +
+      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. A 500-credit pack covers roughly 500,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Credits cost $0.01 each (packs from 500 credits / ₦7,500), paid by bank transfer from your console.</p>' +
       '<p style="margin-top:16px"><b style="color:var(--text)">Check your balance</b> with <code>GET /v1/usage</code>:</p>' +
     '</div></div>' +
     snippetHTML("guideUsageCode", usageExample) +
@@ -979,7 +979,7 @@ function guideHTML(){
     '<div class="guide-actions">' +
       (state.user
         ? '<a class="btn btn-primary" href="#/keys">Generate an API key</a>'
-        : '<button type="button" class="btn btn-primary" id="guideSignupBtn2">Sign up free — 100 credits</button>') +
+        : '<button type="button" class="btn btn-primary" id="guideSignupBtn2">Sign up to get started</button>') +
       '<a class="btn btn-ghost" href="#/docs">Full endpoint reference</a>' +
     '</div></div>' +
 
@@ -989,7 +989,7 @@ function guideHTML(){
 function landingHTML(){
   var heroCta = state.user
     ? '<a class="btn btn-primary btn-lg" href="#/keys">Generate an API key</a><a class="btn btn-ghost btn-lg" href="#/how-to-use">How to use the API</a>'
-    : '<button type="button" class="btn btn-primary btn-lg" id="heroSignupBtn">Sign up free</button><a class="btn btn-ghost btn-lg" href="#/how-to-use">How to use the API</a>';
+    : '<button type="button" class="btn btn-primary btn-lg" id="heroSignupBtn">Sign up to get started</button><a class="btn btn-ghost btn-lg" href="#/how-to-use">How to use the API</a>';
   return '' +
   '<div class="hero"><div class="wrap hero-grid">' +
     "<div>" +
@@ -997,13 +997,13 @@ function landingHTML(){
       '<h1>One API key.<br><span class="grad-text">Powerful text AI</span><br>for your app.</h1>' +
       '<p class="hero-sub">Add chat, writing, summarization, and reasoning to your product with a single OpenAI-compatible endpoint. Sign up, generate a key, and make your first call in minutes.</p>' +
       '<div class="hero-ctas">' + heroCta + "</div>" +
-      '<p class="hero-note"><span><span class="tick">✓</span> <b>100 free credits</b> on signup</span><span><span class="tick">✓</span> No card required</span><span><span class="tick">✓</span> 1 credit = 1,000 tokens</span></p>' +
+      '<p class="hero-note"><span><span class="tick">✓</span> <b>Pay as you go</b> — packs from ₦7,500</span><span><span class="tick">✓</span> Charged only on success</span><span><span class="tick">✓</span> 1 credit = 1,000 tokens</span></p>' +
     "</div>" +
     '<div id="codeWindowHolder">' + codeWindowHTML() + "</div>" +
   "</div></div>" +
 
   '<div class="strip"><div class="wrap strip-grid">' +
-    '<div class="strip-item"><div class="big">100<span> free</span></div><div class="small">credits on every new account</div></div>' +
+    '<div class="strip-item"><div class="big">₦7,500</div><div class="small">starting pack · 500 credits</div></div>' +
     '<div class="strip-item"><div class="big">$0.01</div><div class="small">per credit · 1,000 tokens each</div></div>' +
     '<div class="strip-item"><div class="big">2<span> models</span></div><div class="small">doomgpt-1 and doomgpt-1-mini</div></div>' +
     '<div class="strip-item"><div class="big">20<span>/min</span></div><div class="small">requests per API key</div></div>' +
@@ -1034,7 +1034,7 @@ function landingHTML(){
   '<section class="block alt" id="how"><div class="wrap">' +
     '<p class="kicker">How it works</p><h2>From sign-up to first response in three steps</h2>' +
     '<div class="cards cards-3">' +
-      '<div class="card"><div class="step-num">1</div><h3>Sign up</h3><p>Create a free account with your email and password. You get 100 credits instantly — no card, no waiting.</p></div>' +
+      '<div class="card"><div class="step-num">1</div><h3>Sign up</h3><p>Create an account with your email and password, then buy credits — packs start at ₦7,500 for 500 credits.</p></div>' +
       '<div class="card"><div class="step-num">2</div><h3>Generate a key</h3><p>Create an API key in the console. It looks like <code>sk-doom-…</code> and is shown once, so store it like a password.</p></div>' +
       '<div class="card"><div class="step-num">3</div><h3>Call the API</h3><p>POST to <code>/v1/chat/completions</code> with your key as a Bearer token. If you know the OpenAI format, you already know ours.</p></div>' +
     "</div></div></section>" +
@@ -1044,21 +1044,28 @@ function landingHTML(){
   '<section class="block" id="pricing"><div class="wrap">' +
     '<p class="kicker">Pricing</p><h2>Simple, usage-based pricing in USD</h2>' +
     '<p class="section-sub">No seats, no tiers to decode. You pay for tokens: <b style="color:var(--text)">1 credit = 1,000 total tokens</b> (prompt + completion), with a minimum of 1 credit per successful request. Failed requests are never charged.</p>' +
-    '<div class="cards cards-2">' +
-      '<div class="card featured"><div class="model-name">Free <span class="badge">Start here</span></div>' +
-        '<div class="price-big">$0 <small>/ to start</small></div>' +
-        '<ul class="check-list"><li>100 free credits on signup (~100,000 tokens)</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li><li>Up to 10 active API keys</li><li>Playground and usage console</li><li>20 requests/minute per key</li></ul>' +
+    '<div class="cards cards-3">' +
+      '<div class="card featured"><div class="model-name">Starter <span class="badge">Start here</span></div>' +
+        '<div class="price-big">₦7,500 <small>/ 500 credits</small></div>' +
+        '<ul class="check-list"><li>~500,000 tokens</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li><li>Up to 10 active API keys</li><li>Playground and usage console</li><li>20 requests/minute per key</li></ul>' +
         (state.user
-          ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
-          : '<button type="button" class="btn btn-primary" id="pricingSignupBtn">Sign up free</button>') +
+          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          : '<button type="button" class="btn btn-primary" id="pricingSignupBtn">Sign up to buy credits</button>') +
       "</div>" +
-      '<div class="card"><div class="model-name">Pay as you go</div>' +
-        '<div class="price-big">$0.01 <small>/ credit</small></div>' +
-        '<ul class="check-list"><li>$10 per 1,000 credits — that\'s 1M tokens</li><li>Same rate for both models</li><li>Credits charged only on success</li><li>Balance never goes negative</li><li>Top up when you need more</li></ul>' +
+      '<div class="card"><div class="model-name">Growth</div>' +
+        '<div class="price-big">₦15,000 <small>/ 1,000 credits</small></div>' +
+        '<ul class="check-list"><li>~1M tokens</li><li>Same rate for both models</li><li>Credits charged only on success</li><li>Balance never goes negative</li></ul>' +
+        (state.user
+          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+      "</div>" +
+      '<div class="card"><div class="model-name">Scale</div>' +
+        '<div class="price-big">₦75,000 <small>/ 5,000 credits</small></div>' +
+        '<ul class="check-list"><li>~5M tokens</li><li>For production apps</li><li>Top up anytime by bank transfer</li><li>Upload your receipt for faster AI confirmation</li></ul>' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
           : '<button type="button" class="btn btn-primary" id="pricingBuyBtn">Sign up to buy credits</button>') +
-        '<p class="soon-note">Top up by bank transfer: 500 credits $5 · 1,000 credits $10 · 5,000 credits $50 (naira equivalent shown in the console). Credits are added after we manually confirm your transfer.</p>' +
+        '<p class="soon-note">Pay by bank transfer from your console. New accounts start at 0 credits — buy a pack before your first API call.</p>' +
       "</div>" +
     "</div></div></section>" +
 
@@ -1069,23 +1076,26 @@ function landingHTML(){
       "<details><summary>Is streaming supported?</summary><p>Not yet. Sending <code>stream: true</code> returns a <code>400 stream_not_supported</code> error today. Responses come back as a single JSON completion. Streaming is on the roadmap.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
-      "<details><summary>Can I pay for more credits?</summary><p>Yes — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
+      "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
       "<details><summary>Is the API OpenAI-compatible?</summary><p>Yes, for chat completions. <code>POST /v1/chat/completions</code> accepts the familiar <code>model</code> + <code>messages</code> shape and returns <code>choices[0].message.content</code> with a <code>usage</code> block, so existing client code needs only a new base URL, key, and model name.</p></details>" +
     "</div></div></section>" +
 
   '<section class="block"><div class="wrap"><div class="cta-band">' +
     "<h2>Build something with text AI today</h2>" +
-    "<p>Sign up, grab your key, and make your first call with 100 free credits.</p>" +
+    "<p>Sign up, buy credits, grab your key, and make your first call.</p>" +
     (state.user
       ? '<a class="btn btn-primary btn-lg" href="#/playground">Try the playground</a>'
-      : '<button type="button" class="btn btn-primary btn-lg" id="ctaSignupBtn">Sign up — it\'s free</button>') +
+      : '<button type="button" class="btn btn-primary btn-lg" id="ctaSignupBtn">Sign up to get started</button>') +
   "</div></div></section>" +
   footerHTML();
 }
 function bindLanding(){
   bindCodeTabs();
   bindGuide();
-  ["heroSignupBtn","pricingSignupBtn","ctaSignupBtn","guideSignupBtn","guideSignupBtn2"].forEach(function(id){
+  app.querySelectorAll("[data-open-auth]").forEach(function(b){
+    b.addEventListener("click", function(){ openAuth(b.getAttribute("data-open-auth")); });
+  });
+  ["heroSignupBtn","pricingSignupBtn","pricingBuyBtn","ctaSignupBtn","guideSignupBtn","guideSignupBtn2"].forEach(function(id){
     var b = document.getElementById(id);
     if(b) b.addEventListener("click", function(){ openAuth("signup"); });
   });
@@ -1104,7 +1114,7 @@ function guestGateHTML(title, text){
   return '<div class="wrap page"><div class="panel guest-gate">' +
     '<div class="empty-mark" style="width:52px;height:52px;margin:0 auto 18px;border-radius:14px;background:rgba(229,9,20,.12);border:1px solid rgba(255,59,59,.4);display:flex;align-items:center;justify-content:center;color:#ffb3b3;font-family:var(--mono);font-weight:800">&gt;_</div>' +
     "<h2>" + esc(title) + "</h2><p>" + esc(text) + "</p>" +
-    '<div class="row"><button type="button" class="btn btn-primary btn-lg" data-open-auth="signup">Sign up free — 100 credits</button>' +
+    '<div class="row"><button type="button" class="btn btn-primary btn-lg" data-open-auth="signup">Sign up to get started</button>' +
     '<button type="button" class="btn btn-ghost btn-lg" data-open-auth="login">Log in</button></div>' +
     "</div></div>" + footerHTML();
 }
@@ -1124,7 +1134,7 @@ function loadingHTML(title){
 async function renderConsole(){
   if(!state.user){
     app.innerHTML = guestGateHTML("Your console is waiting",
-      "Sign up to see your credit balance, request history, and usage — and to generate your first API key. You start with 100 free credits.");
+      "Sign up to buy credits, see your balance and usage, and generate your first API key. New accounts start at 0 credits — buy a pack to begin.");
     bindGuestGate(); return;
   }
   app.innerHTML = '<div class="wrap page">' + subnavHTML("/console") +
@@ -1156,6 +1166,7 @@ async function renderConsole(){
         '<div class="stat"><div class="label">Total tokens</div><div class="value">' + fmt(u.total_tokens) + '</div><div class="hint">Prompt + completion</div></div>' +
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
+      (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦7,500 for 500 credits) and pay by bank transfer before making API calls.</div>' : "") +
       '<div id="paymentsBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
     loadPayments();
@@ -1500,13 +1511,13 @@ async function loadAdminPayments(){
 async function renderKeys(firstKeyPrompt){
   if(!state.user){
     app.innerHTML = guestGateHTML("Generate your API key",
-      "Sign up for 100 free credits, then create a key and start calling doomgpt-1 from your app in minutes.");
+      "Sign up, buy credits, then create a key and start calling doomgpt-1 from your app in minutes.");
     bindGuestGate(); return;
   }
   app.innerHTML = '<div class="wrap page">' + subnavHTML("/keys") +
     '<div class="page-head"><div><h1>API keys</h1><p class="sub">Keys authenticate your app with a Bearer token. You can have up to 10 active keys.</p></div></div>' +
     (firstKeyPrompt
-      ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard — 100 free credits are on your account.</b> Generate your first API key below to make your first call.</div>'
+      ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard.</b> Buy credits in your console, then generate your first API key below to make your first call.</div>'
       : "") +
     '<div class="panel"><h2>Create a new key</h2><p class="panel-sub">Name it after the app or environment that will use it, e.g. “production” or “my-chatbot”.</p>' +
       '<div class="alert error" id="keyError" role="alert"></div>' +
@@ -1597,12 +1608,13 @@ function showSecret(secret){
 function renderPlayground(){
   if(!state.user){
     app.innerHTML = guestGateHTML("Try the models in your browser",
-      "Sign up for 100 free credits to test doomgpt-1 and doomgpt-1-mini in the playground before you write any code.");
+      "Sign up and buy credits to test doomgpt-1 and doomgpt-1-mini in the playground before you write any code.");
     bindGuestGate(); return;
   }
   app.innerHTML = '<div class="wrap page">' + subnavHTML("/playground") +
     '<div class="page-head"><div><h1>Playground</h1><p class="sub">Test a prompt against the live models. Each send uses credits from your balance, just like an API call.</p></div>' +
     '<div class="spacer"><span class="credits-pill"><span class="dot"></span><span id="pgCredits">' + fmt(state.user.credits) + "</span>&nbsp;credits</span></div></div>" +
+    (state.user.credits <= 0 ? '<div class="alert info show" id="pgBuyCredits"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — <a href="#/console" style="color:var(--text);text-decoration:underline">buy a credit pack in your console</a> before sending prompts.</div>' : "") +
     '<div class="pg-grid">' +
       '<div class="panel"><h2>Prompt</h2><p class="panel-sub">Set an optional system instruction, then write your message.</p>' +
         '<div class="alert error" id="pgError" role="alert"></div>' +
@@ -1778,16 +1790,16 @@ function renderDocs(){
 
       '<h2 id="doc-limits">Limits &amp; credits</h2>' +
       "<ul>" +
-      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts get 100 free credits. Paid credits are $0.01 each ($10 per 1,000 credits / 1M tokens), bought by bank transfer in the console with manual confirmation.</li>" +
+      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts start at 0 credits. Credits are $0.01 each (packs: 500 credits ₦7,500 · 1,000 credits ₦15,000 · 5,000 credits ₦75,000), bought by bank transfer in the console.</li>" +
       "<li><b style=\"color:var(--text)\">Charging:</b> only successful requests are charged. Upstream failures cost nothing, and your balance never goes negative.</li>" +
       "<li><b style=\"color:var(--text)\">Rate limit:</b> 20 requests per minute per API key (429 beyond that).</li>" +
       "<li><b style=\"color:var(--text)\">Request caps:</b> max_tokens default 512, max 2,048 · up to 50 messages · up to 32,000 total message characters · temperature 0–2 (accepted for OpenAI compatibility; effect varies by model).</li>" +
       "<li><b style=\"color:var(--text)\">Latency:</b> responses typically take a few seconds, and longer prompts take longer. Set a generous client timeout (30s+) and show your users a loading state.</li>" +
       "<li><b style=\"color:var(--text)\">Privacy:</b> we log model, status, latency, and token counts for your usage page — never your prompt or completion content.</li>" +
       "</ul>" +
-      '<div class="panel" style="margin-top:36px"><h2>Ready to build?</h2><p class="panel-sub">Generate a key and make your first call with your free credits.</p>' +
+      '<div class="panel" style="margin-top:36px"><h2>Ready to build?</h2><p class="panel-sub">Buy credits, generate a key, and make your first call.</p>' +
       (state.user ? '<a class="btn btn-primary" href="#/keys">Generate an API key</a>'
-                  : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up free</button>') +
+                  : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to get started</button>') +
       "</div>" +
 
       "</div></div></div>" + footerHTML();
@@ -1816,9 +1828,9 @@ function setAuthMode(mode){
   document.getElementById("tabLogin").classList.toggle("active", !signup);
   document.getElementById("authTitle").textContent = signup ? "Create your account" : "Welcome back";
   document.getElementById("authSub").innerHTML = signup
-    ? 'Start with <b style="color:var(--text)">100 free credits</b> — enough for roughly 100,000 tokens. No card required.'
+    ? 'Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.'
     : "Log in to your console, keys, and playground.";
-  document.getElementById("authSubmit").textContent = signup ? "Sign up — get 100 free credits" : "Log in";
+  document.getElementById("authSubmit").textContent = signup ? "Create account" : "Log in";
   document.getElementById("authPassword").setAttribute("autocomplete", signup ? "new-password" : "current-password");
   document.getElementById("authPassHint").textContent = signup ? "Use at least 8 characters." : "";
   document.getElementById("authError").classList.remove("show");
@@ -1864,9 +1876,9 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     document.getElementById("authPassword").value = "";
     closeAuth(); renderNav();
     if(authMode === "signup"){
-      toast("Account created — 100 free credits added.");
-      if(location.hash === "#/keys"){ renderKeys(true); }
-      else { location.hash = "#/keys"; setTimeout(function(){ renderKeys(true); }, 0); }
+      toast("Account created — buy credits to start.");
+      if(location.hash === "#/console"){ render(); }
+      else { location.hash = "#/console"; }
     } else {
       toast("Welcome back.");
       if(["#/console","#/keys","#/playground"].indexOf(location.hash) >= 0) render();
@@ -1876,7 +1888,7 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     fail(friendlyError(e));
   }finally{
     btn.disabled = false;
-    btn.textContent = authMode === "signup" ? "Sign up — get 100 free credits" : "Log in";
+    btn.textContent = authMode === "signup" ? "Create account" : "Log in";
   }
 });
 

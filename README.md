@@ -26,7 +26,7 @@ sign-up. Text-based AI only — no image or voice endpoints.
     `stream:true` returns 400 `stream_not_supported`.
   - `GET /v1/models` — `doomgpt-1`, `doomgpt-1-mini`.
   - `GET /v1/usage` — credits remaining + totals for the key's account.
-- **Credits** — 100 free credits on signup; 1 credit = 1,000 total tokens,
+- **Credits** — new accounts start at 0 credits (pay as you enter — buy a pack before first API call); 1 credit = 1,000 total tokens,
   minimum 1 credit per successful request; charged only on success
   (upstream failure/timeout = no charge); balance never negative;
   402 when out of credits. Paid pricing: $0.01/credit
