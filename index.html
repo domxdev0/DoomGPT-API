@@ -294,6 +294,101 @@ section.block{scroll-margin-top:76px}
   .guide-actions .btn{flex:1 1 auto}
 }
 
+/* ---------- admin panel ---------- */
+.admin-panel{padding:28px}
+.admin-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.admin-head>div{min-width:0}
+.admin-head h2{display:flex;align-items:center;gap:11px;font-size:22px;margin-bottom:4px}
+.admin-head h2::before{content:">_";font-family:var(--mono);font-size:13px;font-weight:800;color:#fff;background:var(--grad);
+  border-radius:8px;padding:5px 8px;box-shadow:0 4px 16px rgba(229,9,20,.4);flex:none}
+.admin-head .panel-sub{margin-bottom:0}
+.admin-count{margin-left:auto;font-family:var(--mono);font-size:12.5px;font-weight:700;color:#ffb3b3;
+  background:rgba(229,9,20,.12);border:1px solid rgba(255,59,59,.4);border-radius:999px;padding:6px 13px;white-space:nowrap}
+.admin-stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.admin-stat{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border);
+  border-radius:13px;padding:16px 15px;min-width:0}
+.admin-stat.accent{border-color:rgba(255,59,59,.55);background:linear-gradient(160deg,rgba(229,9,20,.2),var(--panel) 65%)}
+.admin-stat .a-label{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-stat .a-value{color:var(--text);font-size:27px;font-weight:820;letter-spacing:-.03em;line-height:1.2;margin-top:5px;overflow-wrap:anywhere}
+.admin-stat.accent .a-value{color:#ffb3b3}
+.admin-toolbar{position:sticky;top:78px;z-index:5;display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  background:rgba(16,16,19,.92);backdrop-filter:blur(12px);border:1px solid var(--border2);
+  border-radius:13px;padding:11px;margin-bottom:18px}
+.admin-seg{display:inline-flex;gap:4px;background:#0b0b0e;border:1px solid var(--border);border-radius:10px;padding:4px;flex:none}
+.admin-seg button{background:transparent;border:none;color:var(--muted);font-weight:650;font-size:14px;padding:7px 16px;border-radius:7px;white-space:nowrap}
+.admin-seg button:hover{color:var(--text)}
+.admin-seg button.active{background:var(--grad);color:#fff;box-shadow:0 4px 14px rgba(229,9,20,.35)}
+.admin-toolbar .input{width:auto;padding:10px 13px;font-size:14.5px}
+.admin-toolbar #adminUserSearch{flex:1 1 180px;min-width:0}
+.admin-toolbar #adminUserSort{flex:0 1 210px;min-width:0}
+.admin-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.admin-card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border);
+  border-radius:16px;padding:20px;min-width:0;display:flex;flex-direction:column;transition:border-color .15s}
+.admin-card:hover{border-color:var(--border2)}
+.admin-card.is-banned{border-color:rgba(255,59,59,.55);background:linear-gradient(180deg,rgba(229,9,20,.09),var(--panel) 55%)}
+.admin-card-top{display:flex;gap:13px;align-items:flex-start;min-width:0}
+.admin-avatar{width:42px;height:42px;border-radius:12px;background:var(--grad);color:#fff;font-weight:800;font-size:17px;
+  display:flex;align-items:center;justify-content:center;flex:none;text-transform:uppercase;box-shadow:0 5px 16px rgba(229,9,20,.35)}
+.admin-card.is-banned .admin-avatar{background:#3a3a44;box-shadow:none;color:var(--muted)}
+.admin-who{min-width:0;flex:1}
+.admin-email{color:var(--text);font-weight:720;font-size:16px;letter-spacing:-.01em;overflow-wrap:anywhere;line-height:1.35}
+.admin-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.status.banned{color:#ff8a8a;background:rgba(229,9,20,.16);border:1px solid rgba(255,59,59,.55)}
+.status.warn{color:#ffd9a0;background:rgba(255,178,36,.1);border:1px solid rgba(255,178,36,.45)}
+.admin-credit-hero{flex:none;text-align:right}
+.admin-credit-hero .n{color:var(--text);font-size:26px;font-weight:820;letter-spacing:-.03em;line-height:1.1}
+.admin-credit-hero .l{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+.admin-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--border);
+  border:1px solid var(--border);border-radius:12px;overflow:hidden;margin:17px 0}
+.admin-meta>div{background:#0d0d10;padding:11px 13px;min-width:0}
+.admin-meta dt{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-meta dd{color:var(--text);font-weight:680;font-size:15.5px;margin-top:3px;overflow-wrap:anywhere;line-height:1.35}
+.admin-meta dd small{color:var(--muted);font-weight:550;font-size:12.5px}
+.admin-meta dd.date{font-size:13px;font-weight:600;color:var(--body);padding-top:2px}
+.admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.admin-actions .btn{padding:9px 15px;font-size:13.5px;border-radius:9px}
+.admin-actions .grow{flex:1 1 auto}
+.admin-actions .btn[disabled]{opacity:.4}
+.admin-empty{text-align:center;padding:44px 20px;color:var(--muted);border:1px dashed var(--border2);border-radius:14px}
+.admin-empty b{color:var(--text);display:block;font-size:16px;margin-bottom:5px}
+/* payment cards */
+.pay-top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.pay-ref{font-family:var(--mono);color:#ffb3b3;font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.pay-buyer{color:var(--text);font-weight:680;font-size:15.5px;overflow-wrap:anywhere;margin-top:3px}
+.pay-amount{margin-left:auto;text-align:right;flex:none}
+.pay-amount .n{color:var(--text);font-size:25px;font-weight:820;letter-spacing:-.03em;line-height:1.1}
+.pay-amount .l{color:var(--muted);font-size:12.5px;margin-top:2px}
+.pay-proof{display:flex;gap:14px;align-items:flex-start;margin:2px 0 15px}
+.pay-proof img{width:84px;height:84px;object-fit:cover;border-radius:12px;cursor:pointer;border:1px solid var(--border2);flex:none;background:#0b0b0e}
+.pay-proof img:hover{border-color:var(--red)}
+.pay-proof .no-proof{width:84px;height:84px;border-radius:12px;border:1px dashed var(--border2);flex:none;
+  display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px;text-align:center;padding:8px}
+.pay-ai{min-width:0}
+.pay-ai .ai-detail{color:var(--muted);font-size:13.5px;margin-top:8px;overflow-wrap:anywhere;line-height:1.5}
+@media(max-width:980px){
+  .admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .admin-cards{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:680px){
+  .admin-panel{padding:20px 16px}
+  .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .admin-stat{padding:14px 13px}
+  .admin-stat .a-value{font-size:23px}
+  .admin-stat.accent{grid-column:span 2;order:-1}
+  .admin-toolbar{top:118px;padding:10px}
+  .admin-seg{flex:1 1 100%}
+  .admin-seg button{flex:1;padding:8px 6px}
+  .admin-toolbar #adminUserSearch{flex:1 1 55%}
+  .admin-toolbar #adminUserSort{flex:1 1 35%}
+  .admin-card{padding:17px 15px}
+  .admin-meta>div{padding:10px 11px}
+  .admin-meta dd{font-size:14.5px}
+  .admin-credit-hero .n{font-size:22px}
+  .admin-actions .btn{flex:1 1 auto}
+  .pay-amount{margin-left:0;text-align:left}
+  .pay-proof img,.pay-proof .no-proof{width:68px;height:68px}
+}
+
 /* ---------- responsive ---------- */
 @media(max-width:980px){
   .hero-grid{grid-template-columns:minmax(0,1fr);gap:40px}
@@ -1144,13 +1239,20 @@ var adminUsersCache = [];
 var adminUsersTotals = { total_users: 0, paid_users: 0, free_users: 0, revenue_ngn: 0, total_credits_used: 0, total_api_requests: 0, total_api_keys: 0 };
 var adminUserFilter = "all";
 var adminUserSort = "newest";
+function adminStatCard(label, value, accent){
+  return '<div class="admin-stat' + (accent ? " accent" : "") + '"><div class="a-label">' + label +
+    '</div><div class="a-value">' + value + "</div></div>";
+}
+function adminMeta(label, value, cls){
+  return "<div><dt>" + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : "") + ">" + value + "</dd></div>";
+}
 function renderAdminUsers(totals){
   if(totals) adminUsersTotals = totals;
   totals = adminUsersTotals;
   var body = document.getElementById("adminUsersBody");
   if(!body) return;
   var q = (document.getElementById("adminUserSearch") || {}).value || "";
-  var rows = adminUsersCache.filter(function(u){
+  var users = adminUsersCache.filter(function(u){
     if(adminUserFilter === "paid" && !u.paid) return false;
     if(adminUserFilter === "free" && u.paid) return false;
     return !q || u.email.toLowerCase().includes(q.toLowerCase());
@@ -1158,47 +1260,64 @@ function renderAdminUsers(totals){
     if(adminUserSort === "credits_used") return (b.credits_used || 0) - (a.credits_used || 0);
     if(adminUserSort === "api_keys") return (b.api_keys_total || 0) - (a.api_keys_total || 0);
     return (b.created_at || 0) - (a.created_at || 0);
-  }).map(function(u){
+  });
+  var cards = users.map(function(u){
     var isSelf = state.user && u.email.toLowerCase() === String(state.user.email || "").toLowerCase();
     var badges = (u.paid ? '<span class="status ok">Paid</span>' : '<span class="status grey">Free</span>') +
-      (u.banned ? ' <span class="status" style="background:rgba(255,60,60,.16);color:#ff7b7b">Banned</span>' : "") +
-      (u.subscription_status === "active" ? ' <span class="status ok">Subscribed</span>' : "") +
-      (u.subscription_status === "cancelled" ? ' <span class="status grey">Cancelled</span>' : "");
-    var actions = '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      (u.banned ? '<span class="status banned">Banned</span>' : "") +
+      (u.subscription_status === "active" ? '<span class="status ok">Subscribed</span>' : "") +
+      (u.subscription_status === "cancelled" ? '<span class="status warn">Cancelled</span>' : "") +
+      (isSelf ? '<span class="status grey">You · Admin</span>' : "");
+    var actions = '<div class="admin-actions">' +
       (u.banned
         ? '<button type="button" class="btn btn-ghost btn-sm" data-admin-action="unban" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Unban</button>'
         : '<button type="button" class="btn btn-danger btn-sm" data-admin-action="ban" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '"' + (isSelf ? " disabled" : "") + '>Ban</button>') +
-      '<button type="button" class="btn btn-primary btn-sm" data-admin-action="subscribe" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Subscribe</button>' +
+      '<button type="button" class="btn btn-primary btn-sm grow" data-admin-action="subscribe" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Subscribe</button>' +
       (u.subscription_status === "active"
         ? '<button type="button" class="btn btn-ghost btn-sm" data-admin-action="cancel-subscription" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Cancel sub</button>' : "") +
       '<button type="button" class="btn btn-danger btn-sm" data-admin-action="delete" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '"' + (isSelf ? " disabled" : "") + '>Delete</button></div>';
-    return "<tr><td>" + esc(u.email) + "</td><td>" + badges +
-      "</td><td>" + fmt(u.credits) + "</td><td>" + fmt(u.credits_used) + "</td><td>" +
-      fmt(u.api_keys_active) + "/" + fmt(u.api_keys_total) + "</td><td>" + fmt(u.api_requests) + "</td><td>" +
-      fmt(u.total_tokens) + "</td><td>" + esc(u.last_api_used_at ? fmtDate(u.last_api_used_at) : "—") + "</td><td>" +
-      fmt(u.total_credits_purchased) + "</td><td>" +
-      fmtNgn(u.total_paid_ngn) + "</td><td>" + fmt(u.payments_count) + "</td><td>" +
-      esc(u.last_payment_at ? fmtDate(u.last_payment_at) : "—") + "</td><td>" + esc(fmtDate(u.created_at)) +
-      "</td><td>" + actions + "</td></tr>";
+    return '<article class="admin-card' + (u.banned ? " is-banned" : "") + '">' +
+      '<div class="admin-card-top"><div class="admin-avatar" aria-hidden="true">' + esc(String(u.email || "?").charAt(0)) + "</div>" +
+      '<div class="admin-who"><div class="admin-email">' + esc(u.email) + '</div><div class="admin-badges">' + badges + "</div></div>" +
+      '<div class="admin-credit-hero"><div class="n">' + fmt(u.credits) + '</div><div class="l">Credits left</div></div></div>' +
+      '<dl class="admin-meta">' +
+      adminMeta("Credits used", fmt(u.credits_used)) +
+      adminMeta("API keys", fmt(u.api_keys_active) + ' <small>/ ' + fmt(u.api_keys_total) + " total</small>") +
+      adminMeta("Requests", fmt(u.api_requests)) +
+      adminMeta("Tokens", fmt(u.total_tokens)) +
+      adminMeta("Purchased", fmt(u.total_credits_purchased) + ' <small>credits</small>') +
+      adminMeta("Paid total", fmtNgn(u.total_paid_ngn) + (u.payments_count ? ' <small>· ' + fmt(u.payments_count) + (u.payments_count === 1 ? " payment" : " payments") + "</small>" : "")) +
+      adminMeta("Last API use", esc(u.last_api_used_at ? fmtDate(u.last_api_used_at) : "Never"), "date") +
+      adminMeta("Last payment", esc(u.last_payment_at ? fmtDate(u.last_payment_at) : "Never"), "date") +
+      adminMeta("Joined", esc(fmtDate(u.created_at)), "date") +
+      "</dl>" + actions + "</article>";
   }).join("");
   var filterBtn = function(key, label){
-    return '<button type="button" class="btn btn-sm ' + (adminUserFilter === key ? "btn-primary" : "btn-ghost") + '" data-user-filter="' + key + '">' + label + "</button>";
+    return '<button type="button" class="' + (adminUserFilter === key ? "active" : "") + '" data-user-filter="' + key + '">' + label + "</button>";
   };
-  body.innerHTML = '<div class="panel"><h2>Admin — users</h2>' +
-    '<p class="panel-sub">' + fmt(totals.total_users) + " users · " + fmt(totals.paid_users) + " paid · " +
-    fmt(totals.free_users) + " free · revenue " + fmtNgn(totals.revenue_ngn) + " · " +
-    fmt(totals.total_credits_used) + " credits used · " + fmt(totals.total_api_requests) + " API requests · " +
-    fmt(totals.total_api_keys) + " API keys generated</p>" +
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
-    filterBtn("all","All") + filterBtn("paid","Paid") + filterBtn("free","Free") +
-    '<input class="input" id="adminUserSearch" placeholder="Search email" value="' + esc(q) + '" style="max-width:260px">' +
-    '<select class="input" id="adminUserSort" style="max-width:220px">' +
-    '<option value="newest"' + (adminUserSort === "newest" ? " selected" : "") + '>Newest</option>' +
+  body.innerHTML = '<div class="panel admin-panel">' +
+    '<div class="admin-head"><div><h2>Admin — users</h2>' +
+    '<p class="panel-sub">Every account, what they bought, and what they used. Ban, subscribe, cancel or delete from each card.</p></div>' +
+    '<span class="admin-count">' + fmt(users.length) + " of " + fmt(totals.total_users) + " shown</span></div>" +
+    '<div class="admin-stats">' +
+    adminStatCard("Total users", fmt(totals.total_users)) +
+    adminStatCard("Paid", fmt(totals.paid_users)) +
+    adminStatCard("Free", fmt(totals.free_users)) +
+    adminStatCard("Revenue", fmtNgn(totals.revenue_ngn), true) +
+    adminStatCard("Credits used", fmt(totals.total_credits_used)) +
+    adminStatCard("API requests", fmt(totals.total_api_requests)) +
+    adminStatCard("API keys", fmt(totals.total_api_keys)) +
+    "</div>" +
+    '<div class="admin-toolbar"><div class="admin-seg" role="group" aria-label="Filter users">' +
+    filterBtn("all","All") + filterBtn("paid","Paid") + filterBtn("free","Free") + "</div>" +
+    '<input class="input" id="adminUserSearch" placeholder="Search email…" value="' + esc(q) + '" aria-label="Search email">' +
+    '<select class="input" id="adminUserSort" aria-label="Sort users">' +
+    '<option value="newest"' + (adminUserSort === "newest" ? " selected" : "") + '>Newest first</option>' +
     '<option value="credits_used"' + (adminUserSort === "credits_used" ? " selected" : "") + '>Most credits used</option>' +
     '<option value="api_keys"' + (adminUserSort === "api_keys" ? " selected" : "") + '>Most API keys</option>' +
     "</select></div>" +
-    (rows ? '<div class="table-scroll"><table><thead><tr><th>Email</th><th>Status</th><th>Credits left</th><th>Credits used</th><th>API keys (active/total)</th><th>Requests</th><th>Tokens</th><th>Last API use</th><th>Purchased</th><th>Paid total</th><th>Payments</th><th>Last payment</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-          : '<p style="color:var(--muted)">No users match.</p>') + "</div>";
+    (cards ? '<div class="admin-cards">' + cards + "</div>"
+           : '<div class="admin-empty"><b>No users match</b>Try a different search or filter.</div>') + "</div>";
   body.querySelectorAll("[data-user-filter]").forEach(function(btn){
     btn.addEventListener("click", function(){ adminUserFilter = btn.getAttribute("data-user-filter"); renderAdminUsers(totals); });
   });
@@ -1261,25 +1380,37 @@ async function loadAdminPayments(){
       renderAdminUsers(usersData.totals || { total_users: adminUsersCache.length, paid_users: 0, free_users: 0, revenue_ngn: 0, total_credits_used: 0, total_api_requests: 0, total_api_keys: 0 });
     }catch(e){ /* users panel optional */ }
     var orders = data.orders || [];
-    var rows = orders.map(function(o){
+    var pendingCount = orders.filter(function(o){ return o.status === "pending" || o.status === "submitted"; }).length;
+    var cards = orders.map(function(o){
       var actions = (o.status === "pending" || o.status === "submitted")
-        ? '<button type="button" class="btn btn-primary btn-sm" data-approve="' + esc(o.id) + '">Approve</button> ' +
-          '<button type="button" class="btn btn-danger btn-sm" data-reject="' + esc(o.id) + '">Reject</button>'
+        ? '<div class="admin-actions"><button type="button" class="btn btn-primary btn-sm grow" data-approve="' + esc(o.id) + '">Approve — add credits</button>' +
+          '<button type="button" class="btn btn-danger btn-sm" data-reject="' + esc(o.id) + '">Reject</button></div>'
         : "";
       var proof = o.proof_image
-        ? '<img alt="Proof" data-proof="' + esc(o.id) + '" src="' + o.proof_image + '" style="width:56px;height:56px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid var(--border2)">'
-        : '<span style="color:var(--muted)">—</span>';
-      return "<tr><td class=\"mono\">" + esc(o.reference) + "</td><td>" + esc(o.user_email || "") + "</td>" +
-        "<td>" + fmt(o.pack_credits) + "</td><td>" + fmtNgn(o.amount_ngn) + "</td>" +
-        "<td>" + esc(o.sender_name || "—") + "<br><span style=\"color:var(--muted)\">" + esc(o.sender_bank || "") + " " + esc(o.transfer_reference || "") + "</span></td>" +
-        "<td>" + proof + "</td>" +
-        "<td>" + aiBadge(o) + (o.ai_detail ? "<br><span style=\"color:var(--muted);font-size:12px\">" + esc(o.ai_detail) + "</span>" : "") + "</td>" +
-        "<td>" + orderBadge(o.status) + "</td><td>" + actions + "</td></tr>";
+        ? '<img alt="Transfer screenshot — tap to enlarge" title="Tap to enlarge" data-proof="' + esc(o.id) + '" src="' + o.proof_image + '">'
+        : '<div class="no-proof">No screenshot</div>';
+      return '<article class="admin-card">' +
+        '<div class="pay-top"><div style="min-width:0"><div class="pay-ref">' + esc(o.reference) + "</div>" +
+        '<div class="pay-buyer">' + esc(o.user_email || "") + "</div>" +
+        '<div class="admin-badges">' + orderBadge(o.status) + aiBadge(o) + "</div></div>" +
+        '<div class="pay-amount"><div class="n">' + fmtNgn(o.amount_ngn) + '</div><div class="l">' + fmt(o.pack_credits) + " credits</div></div></div>" +
+        '<dl class="admin-meta">' +
+        adminMeta("Sender", esc(o.sender_name || "—")) +
+        adminMeta("Bank", esc(o.sender_bank || "—")) +
+        adminMeta("Ref", esc(o.transfer_reference || "—")) +
+        "</dl>" +
+        '<div class="pay-proof">' + proof +
+        '<div class="pay-ai">' + aiBadge(o) +
+        (o.ai_detail ? '<p class="ai-detail">' + esc(o.ai_detail) + "</p>"
+                     : '<p class="ai-detail">' + (o.proof_image ? "Tap the screenshot to view it full size." : "No screenshot uploaded — match the sender details against your bank alert.") + "</p>") +
+        "</div></div>" + actions + "</article>";
     }).join("");
-    body.innerHTML = '<div class="panel"><h2>Admin — bank-transfer payments</h2>' +
-      '<p class="panel-sub">AI checks each uploaded screenshot against amount, account number and reference. Matching payments auto-approve; check the rest against your bank alert, then approve to add credits.</p>' +
-      (rows ? '<div class="table-scroll"><table><thead><tr><th>Reference</th><th>User</th><th>Credits</th><th>Amount</th><th>Sender</th><th>Proof</th><th>AI check</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
-            : '<p style="color:var(--muted)">No payment orders yet.</p>') + "</div>";
+    body.innerHTML = '<div class="panel admin-panel">' +
+      '<div class="admin-head"><div><h2>Admin — bank-transfer payments</h2>' +
+      '<p class="panel-sub">AI checks each screenshot against amount, account number and reference. Full matches auto-approve; check the rest against your bank alert, then approve to add credits.</p></div>' +
+      '<span class="admin-count">' + fmt(pendingCount) + " awaiting decision</span></div>" +
+      (cards ? '<div class="admin-cards">' + cards + "</div>"
+             : '<div class="admin-empty"><b>No payment orders yet</b>When a user buys credits by bank transfer, their order appears here.</div>') + "</div>";
     body.querySelectorAll("[data-proof]").forEach(function(img){
       img.addEventListener("click", function(){ showProofImage(img.src); });
     });
