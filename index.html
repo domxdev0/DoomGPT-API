@@ -914,7 +914,7 @@ function landingHTML(){
       "<details><summary>Is streaming supported?</summary><p>Not yet. Sending <code>stream: true</code> returns a <code>400 stream_not_supported</code> error today. Responses come back as a single JSON completion. Streaming is on the roadmap.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
-      "<details><summary>Can I pay for more credits?</summary><p>Yes — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and credits are added after we manually confirm the transfer.</p></details>" +
+      "<details><summary>Can I pay for more credits?</summary><p>Yes — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
       "<details><summary>Is the API OpenAI-compatible?</summary><p>Yes, for chat completions. <code>POST /v1/chat/completions</code> accepts the familiar <code>model</code> + <code>messages</code> shape and returns <code>choices[0].message.content</code> with a <code>usage</code> block, so existing client code needs only a new base URL, key, and model name.</p></details>" +
     "</div></div></section>" +
 
@@ -1001,7 +1001,7 @@ async function renderConsole(){
         '<div class="stat"><div class="label">Total tokens</div><div class="value">' + fmt(u.total_tokens) + '</div><div class="hint">Prompt + completion</div></div>' +
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
-      '<div id="paymentsBody"></div><div id="adminPaymentsBody"></div>' +
+      '<div id="paymentsBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
     loadPayments();
     loadAdminPayments();
@@ -1017,6 +1017,41 @@ function orderBadge(status){
   var cls = status === "approved" ? "ok" : (status === "rejected" ? "err" : "grey");
   var label = status === "pending" ? "Awaiting transfer" : status === "submitted" ? "Confirming payment" : status;
   return '<span class="status ' + cls + '">' + esc(label) + "</span>";
+}
+function aiBadge(o){
+  if(!o.ai_status) return o.has_proof ? '<span class="status grey">AI pending</span>' : '<span class="status grey">No screenshot</span>';
+  var map = { verified:["ok","AI verified"], mismatch:["err","AI mismatch"], unreadable:["grey","AI unreadable"], unavailable:["grey","AI unavailable"] };
+  var m = map[o.ai_status] || ["grey", o.ai_status];
+  return '<span class="status ' + m[0] + '">' + esc(m[1]) + "</span>";
+}
+function compressProofImage(file){
+  return new Promise(function(resolve, reject){
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function(){
+      try{
+        var scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL("image/jpeg", 0.8));
+      }catch(e){ URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("Could not read that image.")); };
+    img.src = url;
+  });
+}
+function showProofImage(src){
+  var old = document.getElementById("proofBackdrop");
+  if(old) old.remove();
+  var wrap = document.createElement("div");
+  wrap.className = "modal-backdrop open"; wrap.id = "proofBackdrop";
+  wrap.innerHTML = '<div class="modal wide"><button class="modal-close" id="proofClose" aria-label="Close">&times;</button>' +
+    '<h2>Transfer screenshot</h2><img alt="Transfer screenshot" style="width:100%;border-radius:12px;margin-top:12px" src="' + src + '"></div>';
+  document.body.appendChild(wrap);
+  wrap.addEventListener("click", function(ev){ if(ev.target === wrap || ev.target.id === "proofClose") wrap.remove(); });
 }
 async function loadPayments(){
   var body = document.getElementById("paymentsBody");
@@ -1038,7 +1073,7 @@ async function loadPayments(){
     }).join("");
     body.innerHTML =
       '<div class="panel"><h2>Buy credits — bank transfer</h2>' +
-      '<p class="panel-sub">Pick a pack, transfer the naira amount to the account shown, use your order reference as the narration, then submit your sender details. Credits are added after we manually confirm your transfer.</p>' +
+      '<p class="panel-sub">Pick a pack, transfer the naira amount to the account shown, use your order reference as the narration, then submit your sender details and upload your transfer screenshot for faster AI confirmation.</p>' +
       (data.payments_configured ? "" : '<div class="alert error show">Bank-transfer payments are not configured yet — please check back soon.</div>') +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">' + packs + "</div>" +
       '<div id="orderDetail"></div>' +
@@ -1073,11 +1108,12 @@ function renderOrderDetail(){
     "Narration / reference: <b class=\"mono\">" + esc(o.reference) + "</b><br>" +
     esc(o.instructions || "") + "</div>" +
     (o.status === "submitted"
-      ? '<p style="color:var(--muted)">Thanks — we are confirming your transfer manually. Your credits will appear here once approved.</p>'
+      ? '<p style="color:var(--muted)">Thanks — ' + (o.ai_status === "verified" ? "AI verified your screenshot; final confirmation is quick." : "we are confirming your transfer.") + ' Your credits will appear here once approved.</p><p>' + aiBadge(o) + (o.ai_detail ? ' <span style="color:var(--muted)">' + esc(o.ai_detail) + "</span>" : "") + "</p>"
       : '<form id="paymentSubmitForm"><div class="form-row">' +
         '<div class="field"><label for="senderName">Sender name</label><input class="input" id="senderName" required maxlength="120" placeholder="Name on your bank account"></div>' +
         '<div class="field"><label for="senderBank">Sender bank</label><input class="input" id="senderBank" required maxlength="120" placeholder="e.g. GTBank"></div>' +
         '<div class="field"><label for="transferRef">Transfer reference</label><input class="input" id="transferRef" required maxlength="120" placeholder="Reference from your bank app"></div>' +
+        '<div class="field"><label for="proofFile">Transfer screenshot (faster AI confirmation)</label><input class="input" id="proofFile" type="file" accept="image/png,image/jpeg,image/webp"></div>' +
         '<button type="submit" class="btn btn-primary" id="paymentSubmitBtn">I have transferred</button></div></form>');
   var form = document.getElementById("paymentSubmitForm");
   if(form) form.addEventListener("submit", async function(ev){
@@ -1085,15 +1121,62 @@ function renderOrderDetail(){
     var btn = document.getElementById("paymentSubmitBtn");
     btn.disabled = true; btn.textContent = "Submitting…";
     try{
-      var res = await api("/api/payments/orders/" + encodeURIComponent(o.id) + "/submit", { method: "POST", body: {
+      var payload = {
         sender_name: document.getElementById("senderName").value.trim(),
         sender_bank: document.getElementById("senderBank").value.trim(),
         transfer_reference: document.getElementById("transferRef").value.trim()
-      }});
+      };
+      var proofInput = document.getElementById("proofFile");
+      if(proofInput && proofInput.files && proofInput.files[0]){
+        btn.textContent = "Checking screenshot with AI…";
+        payload.proof_image = await compressProofImage(proofInput.files[0]);
+      }
+      var res = await api("/api/payments/orders/" + encodeURIComponent(o.id) + "/submit", { method: "POST", body: payload });
       currentOrder = res.order;
-      toast("Submitted — we will confirm your transfer manually.");
+      toast(res.order.status === "approved" ? "AI verified — credits added!" : "Submitted — we will confirm your transfer.");
+      if(res.order.status === "approved") currentOrder = null;
       await loadPayments();
+      loadAdminPayments();
     }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "I have transferred"; }
+  });
+}
+var adminUsersCache = [];
+var adminUserFilter = "all";
+function renderAdminUsers(totals){
+  var body = document.getElementById("adminUsersBody");
+  if(!body) return;
+  var q = (document.getElementById("adminUserSearch") || {}).value || "";
+  var rows = adminUsersCache.filter(function(u){
+    if(adminUserFilter === "paid" && !u.paid) return false;
+    if(adminUserFilter === "free" && u.paid) return false;
+    return !q || u.email.toLowerCase().includes(q.toLowerCase());
+  }).map(function(u){
+    return "<tr><td>" + esc(u.email) + "</td><td>" +
+      (u.paid ? '<span class="status ok">Paid</span>' : '<span class="status grey">Free</span>') +
+      "</td><td>" + fmt(u.credits) + "</td><td>" + fmt(u.total_credits_purchased) + "</td><td>" +
+      fmtNgn(u.total_paid_ngn) + "</td><td>" + fmt(u.payments_count) + "</td><td>" +
+      esc(u.last_payment_at ? fmtDate(u.last_payment_at) : "—") + "</td><td>" + esc(fmtDate(u.created_at)) + "</td></tr>";
+  }).join("");
+  var filterBtn = function(key, label){
+    return '<button type="button" class="btn btn-sm ' + (adminUserFilter === key ? "btn-primary" : "btn-ghost") + '" data-user-filter="' + key + '">' + label + "</button>";
+  };
+  body.innerHTML = '<div class="panel"><h2>Admin — users</h2>' +
+    '<p class="panel-sub">' + fmt(totals.total_users) + " users · " + fmt(totals.paid_users) + " paid · " +
+    fmt(totals.free_users) + " free · revenue " + fmtNgn(totals.revenue_ngn) + "</p>" +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+    filterBtn("all","All") + filterBtn("paid","Paid") + filterBtn("free","Free") +
+    '<input class="input" id="adminUserSearch" placeholder="Search email" value="' + esc(q) + '" style="max-width:260px"></div>' +
+    (rows ? '<div class="table-scroll"><table><thead><tr><th>Email</th><th>Status</th><th>Credits</th><th>Purchased</th><th>Paid total</th><th>Payments</th><th>Last payment</th><th>Joined</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+          : '<p style="color:var(--muted)">No users match.</p>') + "</div>";
+  body.querySelectorAll("[data-user-filter]").forEach(function(btn){
+    btn.addEventListener("click", function(){ adminUserFilter = btn.getAttribute("data-user-filter"); renderAdminUsers(totals); });
+  });
+  var search = document.getElementById("adminUserSearch");
+  if(search) search.addEventListener("input", function(){
+    var pos = search.selectionStart;
+    renderAdminUsers(totals);
+    var again = document.getElementById("adminUserSearch");
+    if(again){ again.focus(); again.setSelectionRange(pos, pos); }
   });
 }
 async function loadAdminPayments(){
@@ -1101,21 +1184,34 @@ async function loadAdminPayments(){
   if(!body) return;
   try{
     var data = await api("/api/admin/payments");
+    try{
+      var usersData = await api("/api/admin/users");
+      adminUsersCache = usersData.users || [];
+      renderAdminUsers(usersData.totals || { total_users: adminUsersCache.length, paid_users: 0, free_users: 0, revenue_ngn: 0 });
+    }catch(e){ /* users panel optional */ }
     var orders = data.orders || [];
     var rows = orders.map(function(o){
       var actions = (o.status === "pending" || o.status === "submitted")
         ? '<button type="button" class="btn btn-primary btn-sm" data-approve="' + esc(o.id) + '">Approve</button> ' +
           '<button type="button" class="btn btn-danger btn-sm" data-reject="' + esc(o.id) + '">Reject</button>'
         : "";
+      var proof = o.proof_image
+        ? '<img alt="Proof" data-proof="' + esc(o.id) + '" src="' + o.proof_image + '" style="width:56px;height:56px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid var(--border2)">'
+        : '<span style="color:var(--muted)">—</span>';
       return "<tr><td class=\"mono\">" + esc(o.reference) + "</td><td>" + esc(o.user_email || "") + "</td>" +
         "<td>" + fmt(o.pack_credits) + "</td><td>" + fmtNgn(o.amount_ngn) + "</td>" +
         "<td>" + esc(o.sender_name || "—") + "<br><span style=\"color:var(--muted)\">" + esc(o.sender_bank || "") + " " + esc(o.transfer_reference || "") + "</span></td>" +
+        "<td>" + proof + "</td>" +
+        "<td>" + aiBadge(o) + (o.ai_detail ? "<br><span style=\"color:var(--muted);font-size:12px\">" + esc(o.ai_detail) + "</span>" : "") + "</td>" +
         "<td>" + orderBadge(o.status) + "</td><td>" + actions + "</td></tr>";
     }).join("");
     body.innerHTML = '<div class="panel"><h2>Admin — bank-transfer payments</h2>' +
-      '<p class="panel-sub">Check your bank account for the transfer (match amount + reference narration), then approve to add credits.</p>' +
-      (rows ? '<div class="table-scroll"><table><thead><tr><th>Reference</th><th>User</th><th>Credits</th><th>Amount</th><th>Sender</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+      '<p class="panel-sub">AI checks each uploaded screenshot against amount, account number and reference. Matching payments auto-approve; check the rest against your bank alert, then approve to add credits.</p>' +
+      (rows ? '<div class="table-scroll"><table><thead><tr><th>Reference</th><th>User</th><th>Credits</th><th>Amount</th><th>Sender</th><th>Proof</th><th>AI check</th><th>Status</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>"
             : '<p style="color:var(--muted)">No payment orders yet.</p>') + "</div>";
+    body.querySelectorAll("[data-proof]").forEach(function(img){
+      img.addEventListener("click", function(){ showProofImage(img.src); });
+    });
     body.querySelectorAll("[data-approve],[data-reject]").forEach(function(btn){
       btn.addEventListener("click", async function(){
         var approve = btn.hasAttribute("data-approve");
@@ -1133,6 +1229,8 @@ async function loadAdminPayments(){
     });
   }catch(e){
     body.innerHTML = ""; // non-admin: hide section
+    var usersBody = document.getElementById("adminUsersBody");
+    if(usersBody) usersBody.innerHTML = "";
   }
 }
 

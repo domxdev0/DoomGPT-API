@@ -259,6 +259,9 @@ function ensureSchema(db) {
           sender_name TEXT,
           sender_bank TEXT,
           transfer_reference TEXT,
+          proof_image TEXT,
+          ai_status TEXT,
+          ai_detail TEXT,
           created_at INTEGER NOT NULL,
           submitted_at INTEGER,
           decided_at INTEGER
@@ -266,6 +269,21 @@ function ensureSchema(db) {
         db.prepare(`CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, created_at DESC)`),
         db.prepare(`CREATE INDEX IF NOT EXISTS idx_payment_orders_status ON payment_orders(status, created_at DESC)`),
       ]);
+      // Migration for DBs created before proof/AI columns existed:
+      // CREATE TABLE IF NOT EXISTS does not add columns to an existing table.
+      try {
+        const { results } = await db.prepare("PRAGMA table_info(payment_orders)").all();
+        const cols = new Set((results || []).map((r) => r.name));
+        for (const col of ["proof_image", "ai_status", "ai_detail"]) {
+          if (!cols.has(col)) {
+            await db.prepare(`ALTER TABLE payment_orders ADD COLUMN ${col} TEXT`).run();
+          }
+        }
+      } catch {
+        for (const col of ["proof_image", "ai_status", "ai_detail"]) {
+          try { await db.prepare(`ALTER TABLE payment_orders ADD COLUMN ${col} TEXT`).run(); } catch { /* already exists */ }
+        }
+      }
     })();
     // Don't cache a failed init — the next request should retry.
     pending.catch(() => schemaPromises.delete(db));
@@ -291,13 +309,13 @@ class HttpError extends Error {
   }
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > MAX_BODY_BYTES) {
+  if (declared > maxBytes) {
     throw new HttpError(413, "Request body too large.", "BODY_TOO_LARGE");
   }
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) {
+  if (text.length > maxBytes) {
     throw new HttpError(413, "Request body too large.", "BODY_TOO_LARGE");
   }
   if (!text.trim()) return {};
@@ -1013,7 +1031,7 @@ function ngnPerUsd(env) {
   return Number.isFinite(n) && n > 0 ? n : 1500;
 }
 
-function publicOrder(row, env, { includeBank = false, userEmail = null } = {}) {
+function publicOrder(row, env, { includeBank = false, userEmail = null, includeProof = false } = {}) {
   const order = {
     id: row.id,
     reference: row.reference,
@@ -1028,7 +1046,11 @@ function publicOrder(row, env, { includeBank = false, userEmail = null } = {}) {
     created_at: row.created_at,
     submitted_at: row.submitted_at ?? null,
     decided_at: row.decided_at ?? null,
+    has_proof: !!row.proof_image,
+    ai_status: row.ai_status ?? null,
+    ai_detail: row.ai_detail ?? null,
   };
+  if (includeProof) order.proof_image = row.proof_image ?? null;
   if (userEmail) order.user_email = userEmail;
   if (includeBank) {
     order.bank = bankDetails(env);
@@ -1112,13 +1134,171 @@ function cleanField(value, label, max = 120) {
   return value.trim().slice(0, max);
 }
 
+const MAX_PROOF_BYTES = Math.floor(1.5 * 1024 * 1024);
+const VISION_MODELS = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/llava-hf/llava-1.5-7b-hf"];
+
+function validateProofImage(value) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") {
+    throw new HttpError(400, "Proof screenshot must be an image.", "INVALID_PROOF");
+  }
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(value.trim());
+  if (!match) {
+    throw new HttpError(400, "Proof screenshot must be a PNG, JPEG, or WebP image.", "INVALID_PROOF");
+  }
+  const b64 = match[2];
+  const padding = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+  const decodedBytes = Math.floor((b64.length * 3) / 4) - padding;
+  if (decodedBytes <= 0 || decodedBytes > MAX_PROOF_BYTES) {
+    throw new HttpError(400, "Proof screenshot is too large (max 1.5 MB).", "INVALID_PROOF");
+  }
+  return value.trim();
+}
+
+function digitsOnly(v) {
+  return String(v ?? "").replace(/\D/g, "");
+}
+
+function parseAmount(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return Math.round(v);
+  if (typeof v === "string") {
+    const n = Number(v.replace(/[^0-9.]/g, ""));
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+  }
+  return null;
+}
+
+function extractJsonObject(text) {
+  if (typeof text !== "string") return null;
+  const cleaned = text.replace(/```(?:json)?/gi, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function aiResponseText(result) {
+  if (!result) return null;
+  if (typeof result.response === "string") return result.response;
+  if (typeof result.result === "string") return result.result;
+  const choice = Array.isArray(result.choices) ? result.choices[0] : null;
+  if (choice && choice.message && typeof choice.message.content === "string") return choice.message.content;
+  if (choice && typeof choice.text === "string") return choice.text;
+  return null;
+}
+
+function withTimeout(promise, ms) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("ai timeout")), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+// Ask a vision model to read the transfer screenshot. Returns
+// { ai_status, ai_detail, autoApprove } — never throws.
+async function verifyProofWithAi(env, order, proofImage, senderName) {
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return { ai_status: "unavailable", ai_detail: "AI check unavailable — admin to confirm manually.", autoApprove: false };
+  }
+  const prompt =
+    "This is a bank transfer receipt screenshot. Extract the transfer details and reply with ONLY a JSON object, no other text: " +
+    '{"amount_ngn": number or null, "recipient_account_number": string or null, "recipient_name": string or null, ' +
+    '"reference": string or null, "narration": string or null, "sender_name": string or null, "bank": string or null, ' +
+    '"date": string or null, "success": boolean}. ' +
+    "amount_ngn is the amount transferred in naira. reference/narration is any payment reference or narration text shown. " +
+    "success is true only if the receipt shows a successful/completed transfer.";
+  const b64 = proofImage.split(",")[1] || "";
+  let imageBytes = null;
+  try {
+    const bin = atob(b64);
+    imageBytes = Array.from(bin, (c) => c.charCodeAt(0));
+  } catch { /* messages format below still works */ }
+  const attempts = [
+    { model: VISION_MODELS[0], input: { messages: [{ role: "user", content: [
+      { type: "text", text: prompt },
+      { type: "image_url", image_url: { url: proofImage } },
+    ] }], max_tokens: 512 } },
+    { model: VISION_MODELS[1], input: { prompt, image: imageBytes, max_tokens: 512 } },
+  ];
+  let parsed = null;
+  let anyResponse = false;
+  for (const attempt of attempts) {
+    try {
+      const result = await withTimeout(env.AI.run(attempt.model, attempt.input), 25000);
+      const text = aiResponseText(result);
+      if (text) anyResponse = true;
+      parsed = extractJsonObject(text);
+      if (parsed) break;
+    } catch { /* try fallback model */ }
+  }
+  if (!parsed) {
+    return anyResponse
+      ? { ai_status: "unreadable", ai_detail: "AI could not read the screenshot — admin to confirm manually.", autoApprove: false }
+      : { ai_status: "unavailable", ai_detail: "AI check unavailable — admin to confirm manually.", autoApprove: false };
+  }
+  const amount = parseAmount(parsed.amount_ngn ?? parsed.amount);
+  const account = digitsOnly(parsed.recipient_account_number ?? parsed.account_number);
+  const expectedAccount = digitsOnly(env.BANK_ACCOUNT_NUMBER);
+  const refText = `${parsed.reference ?? ""} ${parsed.narration ?? ""}`.toUpperCase();
+  const amountMatch = amount !== null && amount === order.amount_ngn;
+  const accountMatch = !!account && !!expectedAccount && account === expectedAccount;
+  const refMatch = refText.includes(String(order.reference).toUpperCase());
+  const senderRead = String(parsed.sender_name ?? "").trim();
+  const senderMatch = !!senderRead && !!senderName &&
+    (senderRead.toLowerCase().includes(senderName.toLowerCase()) ||
+     senderName.toLowerCase().includes(senderRead.toLowerCase()));
+  const successOk = parsed.success !== false;
+  const read = `AI read amount ${amount === null ? "?" : "NGN " + amount.toLocaleString("en-NG")}` +
+    `, account ${account ? "…" + account.slice(-4) : "?"}` +
+    `, reference ${refMatch ? order.reference : (parsed.reference || parsed.narration || "?")}` +
+    `${senderRead ? ", sender " + senderRead : ""}.`;
+  if (amountMatch && accountMatch && successOk) {
+    const autoApprove = refMatch;
+    return {
+      ai_status: "verified",
+      ai_detail: read + (autoApprove
+        ? " Amount, account and reference match — auto-approved by AI."
+        : " Amount and account match; reference not seen — admin to approve."),
+      autoApprove,
+    };
+  }
+  if (amount === null && !account) {
+    return { ai_status: "unreadable", ai_detail: read + " Key fields missing — admin to confirm manually.", autoApprove: false };
+  }
+  const problems = [];
+  if (!amountMatch) problems.push(`amount does not match NGN ${order.amount_ngn.toLocaleString("en-NG")}`);
+  if (!accountMatch) problems.push("recipient account does not match");
+  if (!successOk) problems.push("receipt does not show success");
+  return { ai_status: "mismatch", ai_detail: read + " Mismatch: " + problems.join("; ") + ".", autoApprove: false };
+}
+
+// Claim + credit exactly once (status transition is the lock).
+async function approveOrder(db, row, now) {
+  await db.batch([
+    db.prepare(
+      "UPDATE payment_orders SET status = 'approved', decided_at = ? WHERE id = ? AND status IN ('pending', 'submitted')"
+    ).bind(now, row.id),
+    db.prepare(
+      `UPDATE users SET credits = credits + ? WHERE id = ?
+       AND EXISTS (SELECT 1 FROM payment_orders WHERE id = ? AND status = 'approved' AND decided_at = ?)`
+    ).bind(row.pack_credits, row.user_id, row.id, now),
+  ]);
+}
+
 async function handleSubmitPaymentOrder(request, env, orderId) {
   const db = env.DB;
   const user = await requireUser(request, db);
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, 2_400_000);
   const senderName = cleanField(body.sender_name, "Sender name");
   const senderBank = cleanField(body.sender_bank, "Sender bank");
   const transferReference = cleanField(body.transfer_reference, "Transfer reference");
+  const proofImage = validateProofImage(body.proof_image);
   const row = await db
     .prepare("SELECT * FROM payment_orders WHERE id = ? AND user_id = ?")
     .bind(orderId, user.id)
@@ -1130,12 +1310,30 @@ async function handleSubmitPaymentOrder(request, env, orderId) {
   await db
     .prepare(
       `UPDATE payment_orders
-       SET status = 'submitted', sender_name = ?, sender_bank = ?, transfer_reference = ?, submitted_at = ?
+       SET status = 'submitted', sender_name = ?, sender_bank = ?, transfer_reference = ?,
+           proof_image = COALESCE(?, proof_image), submitted_at = ?
        WHERE id = ? AND user_id = ? AND status IN ('pending', 'submitted')`
     )
-    .bind(senderName, senderBank, transferReference, Date.now(), orderId, user.id)
+    .bind(senderName, senderBank, transferReference, proofImage, Date.now(), orderId, user.id)
     .run();
-  const updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  let updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  if (proofImage && updated && updated.status === "submitted") {
+    // AI confirmation must never fail the submit.
+    try {
+      const verdict = await verifyProofWithAi(env, updated, proofImage, senderName);
+      await db
+        .prepare("UPDATE payment_orders SET ai_status = ?, ai_detail = ? WHERE id = ? AND status = 'submitted'")
+        .bind(verdict.ai_status, verdict.ai_detail, orderId)
+        .run();
+      if (verdict.autoApprove) await approveOrder(db, updated, Date.now());
+    } catch {
+      try {
+        await db.prepare("UPDATE payment_orders SET ai_status = 'unavailable', ai_detail = ? WHERE id = ? AND status = 'submitted'")
+          .bind("AI check unavailable — admin to confirm manually.", orderId).run();
+      } catch { /* ignore */ }
+    }
+    updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
+  }
   return jsonResponse(200, { order: publicOrder(updated, env, { includeBank: true }) });
 }
 
@@ -1161,7 +1359,7 @@ async function handleAdminListPayments(request, env) {
     )
     .all();
   return jsonResponse(200, {
-    orders: results.map((row) => publicOrder(row, env, { userEmail: row.user_email })),
+    orders: results.map((row) => publicOrder(row, env, { userEmail: row.user_email, includeProof: true })),
   });
 }
 
@@ -1176,21 +1374,7 @@ async function handleAdminDecidePayment(request, env, orderId, decision) {
   }
   const now = Date.now();
   if (decision === "approved") {
-    // One transaction: claim the order (status transition is the lock) and
-    // credit the buyer only if this decision claimed it (decided_at match).
-    await db.batch([
-      db
-        .prepare(
-          "UPDATE payment_orders SET status = 'approved', decided_at = ? WHERE id = ? AND status IN ('pending', 'submitted')"
-        )
-        .bind(now, orderId),
-      db
-        .prepare(
-          `UPDATE users SET credits = credits + ? WHERE id = ?
-           AND EXISTS (SELECT 1 FROM payment_orders WHERE id = ? AND status = 'approved' AND decided_at = ?)`
-        )
-        .bind(row.pack_credits, row.user_id, orderId, now),
-    ]);
+    await approveOrder(db, row, now);
   } else {
     await db
       .prepare(
@@ -1204,6 +1388,43 @@ async function handleAdminDecidePayment(request, env, orderId, decision) {
   return jsonResponse(200, {
     order: publicOrder(updated, env, { userEmail: buyer ? buyer.email : null }),
     buyer_credits: buyer ? buyer.credits : null,
+  });
+}
+
+async function handleAdminListUsers(request, env) {
+  await requireAdmin(request, env);
+  const { results } = await env.DB
+    .prepare(
+      `SELECT u.id, u.email, u.credits, u.created_at,
+              COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.pack_credits ELSE 0 END), 0) AS total_credits_purchased,
+              COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.amount_ngn ELSE 0 END), 0) AS total_paid_ngn,
+              COUNT(CASE WHEN o.status = 'approved' THEN 1 END) AS payments_count,
+              MAX(CASE WHEN o.status = 'approved' THEN COALESCE(o.decided_at, o.created_at) END) AS last_payment_at
+       FROM users u LEFT JOIN payment_orders o ON o.user_id = u.id
+       GROUP BY u.id
+       ORDER BY u.created_at DESC, u.rowid DESC
+       LIMIT 500`
+    )
+    .all();
+  const users = results.map((r) => ({
+    id: r.id,
+    email: r.email,
+    credits: r.credits,
+    created_at: r.created_at,
+    total_credits_purchased: r.total_credits_purchased || 0,
+    total_paid_ngn: r.total_paid_ngn || 0,
+    payments_count: r.payments_count || 0,
+    last_payment_at: r.last_payment_at ?? null,
+    paid: (r.payments_count || 0) > 0,
+  }));
+  return jsonResponse(200, {
+    users,
+    totals: {
+      total_users: users.length,
+      paid_users: users.filter((u) => u.paid).length,
+      free_users: users.filter((u) => !u.paid).length,
+      revenue_ngn: users.reduce((sum, u) => sum + u.total_paid_ngn, 0),
+    },
   });
 }
 
@@ -1379,6 +1600,7 @@ const API_ROUTES = [
     needsDb: true,
   },
   { method: "GET", pattern: /^\/api\/admin\/payments$/, handler: handleAdminListPayments, needsDb: true },
+  { method: "GET", pattern: /^\/api\/admin\/users$/, handler: handleAdminListUsers, needsDb: true },
   {
     method: "POST",
     pattern: /^\/api\/admin\/payments\/([^/]+)\/approve$/,
