@@ -1141,8 +1141,9 @@ function renderOrderDetail(){
   });
 }
 var adminUsersCache = [];
-var adminUsersTotals = { total_users: 0, paid_users: 0, free_users: 0, revenue_ngn: 0 };
+var adminUsersTotals = { total_users: 0, paid_users: 0, free_users: 0, revenue_ngn: 0, total_credits_used: 0, total_api_requests: 0, total_api_keys: 0 };
 var adminUserFilter = "all";
+var adminUserSort = "newest";
 function renderAdminUsers(totals){
   if(totals) adminUsersTotals = totals;
   totals = adminUsersTotals;
@@ -1153,6 +1154,10 @@ function renderAdminUsers(totals){
     if(adminUserFilter === "paid" && !u.paid) return false;
     if(adminUserFilter === "free" && u.paid) return false;
     return !q || u.email.toLowerCase().includes(q.toLowerCase());
+  }).sort(function(a, b){
+    if(adminUserSort === "credits_used") return (b.credits_used || 0) - (a.credits_used || 0);
+    if(adminUserSort === "api_keys") return (b.api_keys_total || 0) - (a.api_keys_total || 0);
+    return (b.created_at || 0) - (a.created_at || 0);
   }).map(function(u){
     var isSelf = state.user && u.email.toLowerCase() === String(state.user.email || "").toLowerCase();
     var badges = (u.paid ? '<span class="status ok">Paid</span>' : '<span class="status grey">Free</span>') +
@@ -1168,7 +1173,10 @@ function renderAdminUsers(totals){
         ? '<button type="button" class="btn btn-ghost btn-sm" data-admin-action="cancel-subscription" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Cancel sub</button>' : "") +
       '<button type="button" class="btn btn-danger btn-sm" data-admin-action="delete" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '"' + (isSelf ? " disabled" : "") + '>Delete</button></div>';
     return "<tr><td>" + esc(u.email) + "</td><td>" + badges +
-      "</td><td>" + fmt(u.credits) + "</td><td>" + fmt(u.total_credits_purchased) + "</td><td>" +
+      "</td><td>" + fmt(u.credits) + "</td><td>" + fmt(u.credits_used) + "</td><td>" +
+      fmt(u.api_keys_active) + "/" + fmt(u.api_keys_total) + "</td><td>" + fmt(u.api_requests) + "</td><td>" +
+      fmt(u.total_tokens) + "</td><td>" + esc(u.last_api_used_at ? fmtDate(u.last_api_used_at) : "—") + "</td><td>" +
+      fmt(u.total_credits_purchased) + "</td><td>" +
       fmtNgn(u.total_paid_ngn) + "</td><td>" + fmt(u.payments_count) + "</td><td>" +
       esc(u.last_payment_at ? fmtDate(u.last_payment_at) : "—") + "</td><td>" + esc(fmtDate(u.created_at)) +
       "</td><td>" + actions + "</td></tr>";
@@ -1178,11 +1186,18 @@ function renderAdminUsers(totals){
   };
   body.innerHTML = '<div class="panel"><h2>Admin — users</h2>' +
     '<p class="panel-sub">' + fmt(totals.total_users) + " users · " + fmt(totals.paid_users) + " paid · " +
-    fmt(totals.free_users) + " free · revenue " + fmtNgn(totals.revenue_ngn) + "</p>" +
+    fmt(totals.free_users) + " free · revenue " + fmtNgn(totals.revenue_ngn) + " · " +
+    fmt(totals.total_credits_used) + " credits used · " + fmt(totals.total_api_requests) + " API requests · " +
+    fmt(totals.total_api_keys) + " API keys generated</p>" +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
     filterBtn("all","All") + filterBtn("paid","Paid") + filterBtn("free","Free") +
-    '<input class="input" id="adminUserSearch" placeholder="Search email" value="' + esc(q) + '" style="max-width:260px"></div>' +
-    (rows ? '<div class="table-scroll"><table><thead><tr><th>Email</th><th>Status</th><th>Credits</th><th>Purchased</th><th>Paid total</th><th>Payments</th><th>Last payment</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+    '<input class="input" id="adminUserSearch" placeholder="Search email" value="' + esc(q) + '" style="max-width:260px">' +
+    '<select class="input" id="adminUserSort" style="max-width:220px">' +
+    '<option value="newest"' + (adminUserSort === "newest" ? " selected" : "") + '>Newest</option>' +
+    '<option value="credits_used"' + (adminUserSort === "credits_used" ? " selected" : "") + '>Most credits used</option>' +
+    '<option value="api_keys"' + (adminUserSort === "api_keys" ? " selected" : "") + '>Most API keys</option>' +
+    "</select></div>" +
+    (rows ? '<div class="table-scroll"><table><thead><tr><th>Email</th><th>Status</th><th>Credits left</th><th>Credits used</th><th>API keys (active/total)</th><th>Requests</th><th>Tokens</th><th>Last API use</th><th>Purchased</th><th>Paid total</th><th>Payments</th><th>Last payment</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
           : '<p style="color:var(--muted)">No users match.</p>') + "</div>";
   body.querySelectorAll("[data-user-filter]").forEach(function(btn){
     btn.addEventListener("click", function(){ adminUserFilter = btn.getAttribute("data-user-filter"); renderAdminUsers(totals); });
@@ -1222,6 +1237,11 @@ function renderAdminUsers(totals){
       }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
     });
   });
+  var sortSelect = document.getElementById("adminUserSort");
+  if(sortSelect) sortSelect.addEventListener("change", function(){
+    adminUserSort = sortSelect.value;
+    renderAdminUsers(totals);
+  });
   var search = document.getElementById("adminUserSearch");
   if(search) search.addEventListener("input", function(){
     var pos = search.selectionStart;
@@ -1238,7 +1258,7 @@ async function loadAdminPayments(){
     try{
       var usersData = await api("/api/admin/users");
       adminUsersCache = usersData.users || [];
-      renderAdminUsers(usersData.totals || { total_users: adminUsersCache.length, paid_users: 0, free_users: 0, revenue_ngn: 0 });
+      renderAdminUsers(usersData.totals || { total_users: adminUsersCache.length, paid_users: 0, free_users: 0, revenue_ngn: 0, total_credits_used: 0, total_api_requests: 0, total_api_keys: 0 });
     }catch(e){ /* users panel optional */ }
     var orders = data.orders || [];
     var rows = orders.map(function(o){

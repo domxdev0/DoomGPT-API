@@ -1427,7 +1427,13 @@ async function handleAdminListUsers(request, env) {
               COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.pack_credits ELSE 0 END), 0) AS total_credits_purchased,
               COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.amount_ngn ELSE 0 END), 0) AS total_paid_ngn,
               COUNT(CASE WHEN o.status = 'approved' THEN 1 END) AS payments_count,
-              MAX(CASE WHEN o.status = 'approved' THEN COALESCE(o.decided_at, o.created_at) END) AS last_payment_at
+              MAX(CASE WHEN o.status = 'approved' THEN COALESCE(o.decided_at, o.created_at) END) AS last_payment_at,
+              COALESCE((SELECT SUM(l.credits_charged) FROM usage_log l WHERE l.user_id = u.id), 0) AS credits_used,
+              (SELECT COUNT(*) FROM usage_log l WHERE l.user_id = u.id) AS api_requests,
+              COALESCE((SELECT SUM(l.prompt_tokens + l.completion_tokens) FROM usage_log l WHERE l.user_id = u.id), 0) AS total_tokens,
+              (SELECT MAX(l.created_at) FROM usage_log l WHERE l.user_id = u.id) AS last_api_used_at,
+              (SELECT COUNT(*) FROM api_keys k WHERE k.user_id = u.id) AS api_keys_total,
+              (SELECT COUNT(*) FROM api_keys k WHERE k.user_id = u.id AND k.revoked_at IS NULL) AS api_keys_active
        FROM users u LEFT JOIN payment_orders o ON o.user_id = u.id
        GROUP BY u.id
        ORDER BY u.created_at DESC, u.rowid DESC
@@ -1448,6 +1454,12 @@ async function handleAdminListUsers(request, env) {
     subscription_status: r.subscription_status ?? null,
     subscription_credits: r.subscription_credits || 0,
     subscribed_at: r.subscribed_at ?? null,
+    credits_used: r.credits_used || 0,
+    api_requests: r.api_requests || 0,
+    total_tokens: r.total_tokens || 0,
+    api_keys_total: r.api_keys_total || 0,
+    api_keys_active: r.api_keys_active || 0,
+    last_api_used_at: r.last_api_used_at ?? null,
     paid: (r.payments_count || 0) > 0 || r.subscription_status === "active",
   }));
   return jsonResponse(200, {
@@ -1457,6 +1469,9 @@ async function handleAdminListUsers(request, env) {
       paid_users: users.filter((u) => u.paid).length,
       free_users: users.filter((u) => !u.paid).length,
       revenue_ngn: users.reduce((sum, u) => sum + u.total_paid_ngn, 0),
+      total_credits_used: users.reduce((sum, u) => sum + u.credits_used, 0),
+      total_api_requests: users.reduce((sum, u) => sum + u.api_requests, 0),
+      total_api_keys: users.reduce((sum, u) => sum + u.api_keys_total, 0),
     },
   });
 }
