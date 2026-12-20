@@ -1420,7 +1420,10 @@ function parseTranscription(text, env, order, senderName) {
   // else a labelled line.
   const norm = ` ${normalizedText(text)} `;
   const expectedName = String(env.BANK_ACCOUNT_NAME ?? "").trim();
-  if (expectedName && norm.includes(` ${normalizedText(expectedName)} `)) {
+  const expectedTokens = nameTokens(expectedName);
+  const sharedNameTokens = expectedTokens.filter((t) => norm.includes(` ${t} `)).length;
+  if (expectedName && (norm.includes(` ${normalizedText(expectedName)} `) ||
+      sharedNameTokens >= Math.min(2, expectedTokens.length))) {
     out.recipient_name = expectedName;
   } else {
     const labelled = text.match(/(?:recipient|beneficiary|receiver|account name)\s*[:\-]\s*([^\n\r]+)/i);
@@ -1522,6 +1525,9 @@ async function verifyProofWithAi(env, order, proofImage, senderName) {
     if (!parsed || !hasKeyField(parsed)) return true;
     const amt = parseAmount(parsed.amount_ngn ?? parsed.amount);
     if (amt !== null && amt !== order.amount_ngn) return false;
+    // Amount + recipient account name is enough to auto-approve on its
+    // own, so no OCR supplement is needed in that case.
+    if (amt === order.amount_ngn && nameMatches(parsed.recipient_name, env.BANK_ACCOUNT_NAME)) return false;
     const hasRecipient = !!(digitsOnly(parsed.recipient_account_number ?? parsed.account_number) ||
       digitsOnly(parsed.masked_account_digits) || String(parsed.recipient_name ?? "").trim());
     const hasCorroboration = !!(String(parsed.reference ?? "").trim() ||
@@ -1588,20 +1594,24 @@ async function verifyProofWithAi(env, order, proofImage, senderName) {
     `, reference ${refMatch ? order.reference : (parsed.reference || parsed.narration || parsed.transaction_id || "?")}` +
     `${senderRead ? ", sender " + senderRead : ""}` +
     `${parsedModel ? ` (via ${parsedModel})` : ""}.`;
-  // Auto-approve needs the right amount to the right recipient, plus one
-  // corroborating signal (order reference / sender name / both account
-  // and recipient name). Receipts often mask the account and omit the
-  // narration, so no single field is mandatory beyond amount+recipient.
-  const autoApprove = amountMatch && successOk && (accountMatch || nameMatch) &&
-    (refMatch || senderMatch || (accountMatch && nameMatch));
+  // Owner rule: if the AI sees the recipient account name (the hidden
+  // BANK_ACCOUNT_NAME secret) with the right amount and no failure shown,
+  // approve — no reference/account/sender corroboration needed. The
+  // account-number path still needs one corroborating signal (order
+  // reference or sender name), since receipts mask the account and a
+  // partial digit match alone is weaker.
+  const autoApprove = amountMatch && successOk &&
+    (nameMatch || (accountMatch && (refMatch || senderMatch)));
   if (autoApprove) {
     return {
       ai_status: "verified",
-      ai_detail: read + " Amount and recipient match — auto-approved by AI.",
+      ai_detail: read + (nameMatch
+        ? " Amount and recipient name match — auto-approved by AI."
+        : " Amount and recipient match — auto-approved by AI."),
       autoApprove: true,
     };
   }
-  if (amountMatch && successOk && (accountMatch || nameMatch)) {
+  if (amountMatch && successOk && accountMatch) {
     return {
       ai_status: "verified",
       ai_detail: read + " Amount and recipient match; no reference/sender corroboration — admin to approve.",
@@ -1616,6 +1626,21 @@ async function verifyProofWithAi(env, order, proofImage, senderName) {
   if (!accountMatch && !nameMatch) problems.push("recipient account/name does not match");
   if (!successOk) problems.push("receipt does not show success");
   return { ai_status: "mismatch", ai_detail: read + " Mismatch: " + problems.join("; ") + ".", autoApprove: false };
+}
+
+// Store an AI verdict. Owner rule: a rejected screenshot (mismatch or
+// unreadable) is deleted, not kept; approved/verified/unavailable keep
+// the image (unavailable may still be re-checked once AI recovers).
+async function storeAiVerdict(db, orderId, verdict, statuses) {
+  const deleteProof = verdict.ai_status === "mismatch" || verdict.ai_status === "unreadable";
+  const placeholders = statuses.map(() => "?").join(", ");
+  await db
+    .prepare(
+      `UPDATE payment_orders SET ai_status = ?, ai_detail = ?${deleteProof ? ", proof_image = NULL" : ""}
+       WHERE id = ? AND status IN (${placeholders})`
+    )
+    .bind(verdict.ai_status, verdict.ai_detail, orderId, ...statuses)
+    .run();
 }
 
 // Claim + credit exactly once (status transition is the lock).
@@ -1661,10 +1686,7 @@ async function handleSubmitPaymentOrder(request, env, orderId) {
     // AI confirmation must never fail the submit.
     try {
       const verdict = await verifyProofWithAi(env, updated, proofImage, senderName);
-      await db
-        .prepare("UPDATE payment_orders SET ai_status = ?, ai_detail = ? WHERE id = ? AND status = 'submitted'")
-        .bind(verdict.ai_status, verdict.ai_detail, orderId)
-        .run();
+      await storeAiVerdict(db, orderId, verdict, ["submitted"]);
       if (verdict.autoApprove) await approveOrder(db, updated, Date.now());
     } catch {
       try {
@@ -1718,7 +1740,8 @@ async function handleAdminDecidePayment(request, env, orderId, decision) {
   } else {
     await db
       .prepare(
-        "UPDATE payment_orders SET status = 'rejected', decided_at = ? WHERE id = ? AND status IN ('pending', 'submitted')"
+        // Rejected orders do not keep the buyer's screenshot.
+        "UPDATE payment_orders SET status = 'rejected', decided_at = ?, proof_image = NULL WHERE id = ? AND status IN ('pending', 'submitted')"
       )
       .bind(now, orderId)
       .run();
@@ -1746,10 +1769,7 @@ async function handleAdminRecheckPaymentAi(request, env, orderId) {
     throw new HttpError(400, "This order has no screenshot to re-check.", "NO_PROOF");
   }
   const verdict = await verifyProofWithAi(env, row, row.proof_image, row.sender_name);
-  await db
-    .prepare("UPDATE payment_orders SET ai_status = ?, ai_detail = ? WHERE id = ? AND status IN ('pending', 'submitted')")
-    .bind(verdict.ai_status, verdict.ai_detail, orderId)
-    .run();
+  await storeAiVerdict(db, orderId, verdict, ["pending", "submitted"]);
   if (verdict.autoApprove) await approveOrder(db, row, Date.now());
   const updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
   const buyer = await db.prepare("SELECT email, credits FROM users WHERE id = ?").bind(row.user_id).first();

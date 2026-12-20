@@ -1279,7 +1279,7 @@ function renderOrderDetail(){
         '<div class="field"><label for="senderName">Sender name</label><input class="input" id="senderName" required maxlength="120" placeholder="Name on your bank account"></div>' +
         '<div class="field"><label for="senderBank">Sender bank</label><input class="input" id="senderBank" required maxlength="120" placeholder="e.g. GTBank"></div>' +
         '<div class="field"><label for="transferRef">Transfer reference</label><input class="input" id="transferRef" required maxlength="120" placeholder="Reference from your bank app"></div>' +
-        '<div class="field"><label for="proofFile">Transfer screenshot (faster AI confirmation)</label><input class="input" id="proofFile" type="file" accept="image/png,image/jpeg,image/webp"></div>' +
+        '<div class="field"><label for="proofFile">Transfer screenshot (faster AI confirmation)</label><input class="input" id="proofFile" type="file" accept="image/png,image/jpeg,image/webp"><p style="color:var(--muted);margin:6px 0 0">Make sure the recipient name and amount are visible. Screenshots that do not match are deleted.</p></div>' +
         '<button type="submit" class="btn btn-primary" id="paymentSubmitBtn">I have transferred</button></div></form>');
   var form = document.getElementById("paymentSubmitForm");
   if(form) form.addEventListener("submit", async function(ev){
@@ -1458,9 +1458,10 @@ async function loadAdminPayments(){
           (o.proof_image ? '<button type="button" class="btn btn-ghost btn-sm" data-recheck="' + esc(o.id) + '">Re-check AI</button>' : "") +
           '<button type="button" class="btn btn-danger btn-sm" data-reject="' + esc(o.id) + '">Reject</button></div>'
         : "";
+      var proofDeleted = !o.proof_image && (o.status === "rejected" || o.ai_status === "mismatch" || o.ai_status === "unreadable");
       var proof = o.proof_image
         ? '<img alt="Transfer screenshot — tap to enlarge" title="Tap to enlarge" data-proof="' + esc(o.id) + '" src="' + o.proof_image + '">'
-        : '<div class="no-proof">No screenshot</div>';
+        : '<div class="no-proof">' + (proofDeleted ? "Screenshot deleted" : "No screenshot") + "</div>";
       return '<article class="admin-card">' +
         '<div class="pay-top"><div style="min-width:0"><div class="pay-ref">' + esc(o.reference) + "</div>" +
         '<div class="pay-buyer">' + esc(o.user_email || "") + "</div>" +
@@ -1479,7 +1480,7 @@ async function loadAdminPayments(){
     }).join("");
     body.innerHTML = '<div class="panel admin-panel">' +
       '<div class="admin-head"><div><h2>Admin — bank-transfer payments</h2>' +
-      '<p class="panel-sub">AI checks each screenshot against amount and recipient (masked account numbers are OK). Matches auto-approve; use Re-check AI on a stuck order, or check it against your bank alert and approve manually.</p></div>' +
+      '<p class="panel-sub">AI checks each screenshot against amount and recipient name (masked account numbers are OK). A name + amount match auto-approves. Rejected screenshots (AI mismatch/unreadable, or your Reject) are deleted. Use Re-check AI on a stuck order, or check against your bank alert and approve manually.</p></div>' +
       '<span class="admin-count">' + fmt(pendingCount) + " awaiting decision</span></div>" +
       (cards ? '<div class="admin-cards">' + cards + "</div>"
              : '<div class="admin-empty"><b>No payment orders yet</b>When a user buys credits by bank transfer, their order appears here.</div>') + "</div>";
