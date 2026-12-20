@@ -432,6 +432,26 @@ async function requireUser(request, db) {
   return user;
 }
 
+function isAdminUser(user, env) {
+  const adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
+  return !!adminEmail && !!user && String(user.email || "").toLowerCase() === adminEmail;
+}
+
+// API keys are for paid accounts only: an approved payment, an active
+// subscription, or a positive credit balance (e.g. admin-granted) counts
+// as paid. The admin account is exempt so the owner can always test.
+async function canGenerateKey(db, user, env) {
+  if (!user) return false;
+  if (isAdminUser(user, env)) return true;
+  if ((user.credits || 0) > 0) return true;
+  if (user.subscription_status === "active") return true;
+  const row = await db
+    .prepare("SELECT id FROM payment_orders WHERE user_id = ? AND status = 'approved' LIMIT 1")
+    .bind(user.id)
+    .first();
+  return !!row;
+}
+
 // ---------------------------------------------------------------------------
 // Auth rate limiting: D1-backed failure counter keyed by email + IP hash.
 // Only the SHA-256 of the IP is stored — never the raw IP.
@@ -871,7 +891,7 @@ async function handleSignup(request, env) {
   const token = await createSession(db, id);
   return jsonResponse(
     201,
-    { user: { id, email, credits: STARTING_CREDITS } },
+    { user: { id, email, credits: STARTING_CREDITS, can_generate_key: isAdminUser({ email }, env) } },
     { "Set-Cookie": sessionCookieHeader(token) }
   );
 }
@@ -884,7 +904,7 @@ async function handleLogin(request, env) {
   await checkAuthRateLimit(db, email, ipHash);
 
   const user = await db
-    .prepare("SELECT id, email, pass_hash, credits, banned_at FROM users WHERE email = ?")
+    .prepare("SELECT id, email, pass_hash, credits, banned_at, subscription_status FROM users WHERE email = ?")
     .bind(email)
     .first();
 
@@ -903,7 +923,7 @@ async function handleLogin(request, env) {
   const token = await createSession(db, user.id);
   return jsonResponse(
     200,
-    { user: { id: user.id, email: user.email, credits: user.credits } },
+    { user: { id: user.id, email: user.email, credits: user.credits, can_generate_key: await canGenerateKey(db, user, env) } },
     { "Set-Cookie": sessionCookieHeader(token) }
   );
 }
@@ -926,9 +946,16 @@ async function handleLogout(request, env) {
 
 async function handleMe(request, env) {
   const user = await getSessionUser(request, env.DB);
+  const active = user && user.banned_at == null ? user : null;
   return jsonResponse(200, {
-    user: user && user.banned_at == null
-      ? { id: user.id, email: user.email, credits: user.credits, created_at: user.created_at }
+    user: active
+      ? {
+          id: active.id,
+          email: active.email,
+          credits: active.credits,
+          created_at: active.created_at,
+          can_generate_key: await canGenerateKey(env.DB, active, env),
+        }
       : null,
   });
 }
@@ -960,6 +987,9 @@ async function handleListKeys(request, env) {
 async function handleCreateKey(request, env) {
   const db = env.DB;
   const user = await requireUser(request, db);
+  if (!(await canGenerateKey(db, user, env))) {
+    throw new HttpError(403, "Buy credits before generating an API key.", "PAYMENT_REQUIRED");
+  }
   const body = await readJsonBody(request);
   let name = "API key";
   if (body.name !== undefined) {
@@ -1701,8 +1731,7 @@ async function handleSubmitPaymentOrder(request, env, orderId) {
 
 async function requireAdmin(request, env) {
   const user = await requireUser(request, env.DB);
-  const adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
-  if (!adminEmail || user.email.toLowerCase() !== adminEmail) {
+  if (!isAdminUser(user, env)) {
     // Hide admin surface from non-admins.
     throw new HttpError(404, "Not found.", "NOT_FOUND");
   }

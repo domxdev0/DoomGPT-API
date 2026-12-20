@@ -1725,22 +1725,30 @@ async function renderKeys(firstKeyPrompt){
       "Sign up, buy credits, then create a key and start calling doomgpt-1 from your app in minutes.");
     bindGuestGate(); return;
   }
-  app.innerHTML = '<div class="wrap page">' + subnavHTML("/keys") +
-    '<div class="page-head"><div><h1>API keys</h1><p class="sub">Keys authenticate your app with a Bearer token. You can have up to 10 active keys.</p></div></div>' +
-    (firstKeyPrompt
-      ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard.</b> Buy credits in your console, then generate your first API key below to make your first call.</div>'
-      : "") +
-    '<div class="panel"><h2>Create a new key</h2><p class="panel-sub">Name it after the app or environment that will use it, e.g. “production” or “my-chatbot”.</p>' +
+  var canGen = state.user.can_generate_key === true ||
+    (state.user.can_generate_key === undefined && state.user.credits > 0);
+  var createPanel = canGen
+    ? '<div class="panel"><h2>Create a new key</h2><p class="panel-sub">Name it after the app or environment that will use it, e.g. “production” or “my-chatbot”.</p>' +
       '<div class="alert error" id="keyError" role="alert"></div>' +
       '<form class="form-row" id="keyForm"><div class="field"><label for="keyNameInput">Key name</label>' +
       '<input class="input" id="keyNameInput" type="text" maxlength="60" placeholder="e.g. production" autocomplete="off"></div>' +
       '<button type="submit" class="btn btn-primary" id="generateKeyBtn">Generate key</button></form>' +
-      '<p class="hint" style="color:var(--muted);font-size:13.5px;margin-top:14px">The full secret (<span class="mono">sk-doom-…</span>) is shown once. Maximum 10 active keys per account.</p></div>' +
+      '<p class="hint" style="color:var(--muted);font-size:13.5px;margin-top:14px">The full secret (<span class="mono">sk-doom-…</span>) is shown once. Maximum 10 active keys per account.</p></div>'
+    : '<div class="panel" id="buyCreditsFirst"><h2>Buy credits before generating an API key</h2>' +
+      '<p class="panel-sub">API keys are available after your first payment. Buy a credit pack by bank transfer, then come back here to generate your key.</p>' +
+      '<a class="btn btn-primary" href="#/console">Buy credits</a></div>';
+  app.innerHTML = '<div class="wrap page">' + subnavHTML("/keys") +
+    '<div class="page-head"><div><h1>API keys</h1><p class="sub">Keys authenticate your app with a Bearer token. You can have up to 10 active keys.</p></div></div>' +
+    (firstKeyPrompt && canGen
+      ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard.</b> Buy credits in your console, then generate your first API key below to make your first call.</div>'
+      : "") +
+    createPanel +
     '<div class="panel"><h2>Your keys</h2><p class="panel-sub">Only the last 4 characters are shown here — full secrets are never stored.</p>' +
     '<div id="keysBody"><p style="color:var(--muted)">Loading keys…</p></div></div>' +
     "</div>" + footerHTML();
 
-  document.getElementById("keyForm").addEventListener("submit", async function(ev){
+  var keyForm = document.getElementById("keyForm");
+  if(keyForm) keyForm.addEventListener("submit", async function(ev){
     ev.preventDefault();
     var btn = document.getElementById("generateKeyBtn");
     var errBox = document.getElementById("keyError");
@@ -1753,6 +1761,12 @@ async function renderKeys(firstKeyPrompt){
       showSecret(data.secret);
       await loadKeys();
     }catch(e){
+      if(e && e.code === "PAYMENT_REQUIRED"){
+        state.user.can_generate_key = false;
+        toast("Buy credits before generating an API key.");
+        renderKeys(false);
+        return;
+      }
       errBox.textContent = friendlyError(e); errBox.classList.add("show");
     }finally{
       btn.disabled = false; btn.textContent = "Generate key";
@@ -1767,8 +1781,11 @@ async function loadKeys(){
     var data = await api("/api/keys");
     var keys = data.keys || [];
     if(!keys.length){
+      var unpaid = state.user && state.user.can_generate_key === false;
       body.innerHTML = '<div class="empty"><div class="empty-mark">sk-</div><h3>No API keys yet</h3>' +
-        "<p>Generate your first key above. You'll see the full secret once — copy it into your app's environment variables.</p></div>";
+        (unpaid
+          ? '<p>Buy credits first — then you can generate your first key here.</p><a class="btn btn-primary" href="#/console">Buy credits</a></div>'
+          : "<p>Generate your first key above. You'll see the full secret once — copy it into your app's environment variables.</p></div>");
       return;
     }
     var rows = keys.map(function(k){
