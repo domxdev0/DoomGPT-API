@@ -207,7 +207,11 @@ function ensureSchema(db) {
           pass_hash TEXT NOT NULL,
           salt TEXT NOT NULL,
           credits INTEGER NOT NULL DEFAULT ${FREE_CREDITS},
-          created_at INTEGER NOT NULL
+          created_at INTEGER NOT NULL,
+          banned_at INTEGER,
+          subscription_status TEXT,
+          subscription_credits INTEGER NOT NULL DEFAULT 0,
+          subscribed_at INTEGER
         )`),
         db.prepare(`CREATE TABLE IF NOT EXISTS sessions (
           token_hash TEXT PRIMARY KEY,
@@ -282,6 +286,24 @@ function ensureSchema(db) {
       } catch {
         for (const col of ["proof_image", "ai_status", "ai_detail"]) {
           try { await db.prepare(`ALTER TABLE payment_orders ADD COLUMN ${col} TEXT`).run(); } catch { /* already exists */ }
+        }
+      }
+      // Migration for admin account actions (ban / subscription).
+      const userCols = [
+        ["banned_at", "INTEGER"],
+        ["subscription_status", "TEXT"],
+        ["subscription_credits", "INTEGER NOT NULL DEFAULT 0"],
+        ["subscribed_at", "INTEGER"],
+      ];
+      try {
+        const { results } = await db.prepare("PRAGMA table_info(users)").all();
+        const cols = new Set((results || []).map((r) => r.name));
+        for (const [col, type] of userCols) {
+          if (!cols.has(col)) await db.prepare(`ALTER TABLE users ADD COLUMN ${col} ${type}`).run();
+        }
+      } catch {
+        for (const [col, type] of userCols) {
+          try { await db.prepare(`ALTER TABLE users ADD COLUMN ${col} ${type}`).run(); } catch { /* already exists */ }
         }
       }
     })();
@@ -387,7 +409,7 @@ async function getSessionUser(request, db) {
   const tokenHash = await sha256Hex(token);
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.credits, u.created_at, s.expires_at
+      `SELECT u.id, u.email, u.credits, u.created_at, u.banned_at, u.subscription_status, u.subscription_credits, u.subscribed_at, u.banned_at, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
     )
@@ -404,6 +426,9 @@ async function getSessionUser(request, db) {
 async function requireUser(request, db) {
   const user = await getSessionUser(request, db);
   if (!user) throw new HttpError(401, "Please log in first.", "LOGIN_REQUIRED");
+  if (user.banned_at != null) {
+    throw new HttpError(403, "This account has been banned.", "ACCOUNT_BANNED");
+  }
   return user;
 }
 
@@ -859,7 +884,7 @@ async function handleLogin(request, env) {
   await checkAuthRateLimit(db, email, ipHash);
 
   const user = await db
-    .prepare("SELECT id, email, pass_hash, credits FROM users WHERE email = ?")
+    .prepare("SELECT id, email, pass_hash, credits, banned_at FROM users WHERE email = ?")
     .bind(email)
     .first();
 
@@ -869,6 +894,9 @@ async function handleLogin(request, env) {
   if (!user || !ok) {
     await recordAuthFailure(db, email, ipHash);
     throw new HttpError(401, "Email or password is incorrect.", "BAD_CREDENTIALS");
+  }
+  if (user.banned_at != null) {
+    throw new HttpError(403, "This account has been banned.", "ACCOUNT_BANNED");
   }
   await clearAuthFailures(db, email, ipHash);
   await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(Date.now()).run();
@@ -899,7 +927,7 @@ async function handleLogout(request, env) {
 async function handleMe(request, env) {
   const user = await getSessionUser(request, env.DB);
   return jsonResponse(200, {
-    user: user
+    user: user && user.banned_at == null
       ? { id: user.id, email: user.email, credits: user.credits, created_at: user.created_at }
       : null,
   });
@@ -1395,7 +1423,7 @@ async function handleAdminListUsers(request, env) {
   await requireAdmin(request, env);
   const { results } = await env.DB
     .prepare(
-      `SELECT u.id, u.email, u.credits, u.created_at,
+      `SELECT u.id, u.email, u.credits, u.created_at, u.banned_at, u.subscription_status, u.subscription_credits, u.subscribed_at,
               COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.pack_credits ELSE 0 END), 0) AS total_credits_purchased,
               COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.amount_ngn ELSE 0 END), 0) AS total_paid_ngn,
               COUNT(CASE WHEN o.status = 'approved' THEN 1 END) AS payments_count,
@@ -1415,7 +1443,12 @@ async function handleAdminListUsers(request, env) {
     total_paid_ngn: r.total_paid_ngn || 0,
     payments_count: r.payments_count || 0,
     last_payment_at: r.last_payment_at ?? null,
-    paid: (r.payments_count || 0) > 0,
+    banned: r.banned_at != null,
+    banned_at: r.banned_at ?? null,
+    subscription_status: r.subscription_status ?? null,
+    subscription_credits: r.subscription_credits || 0,
+    subscribed_at: r.subscribed_at ?? null,
+    paid: (r.payments_count || 0) > 0 || r.subscription_status === "active",
   }));
   return jsonResponse(200, {
     users,
@@ -1426,6 +1459,98 @@ async function handleAdminListUsers(request, env) {
       revenue_ngn: users.reduce((sum, u) => sum + u.total_paid_ngn, 0),
     },
   });
+}
+
+
+async function getAdminTargetUser(db, admin, userId, { forbidSelf = false } = {}) {
+  const row = await db.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  if (!row) throw new HttpError(404, "User not found.", "USER_NOT_FOUND");
+  if (forbidSelf && row.id === admin.id) {
+    throw new HttpError(400, "You cannot do that to your own admin account.", "ADMIN_SELF_ACTION");
+  }
+  return row;
+}
+
+function adminUserSummary(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    credits: row.credits,
+    banned: row.banned_at != null,
+    subscription_status: row.subscription_status ?? null,
+    subscription_credits: row.subscription_credits || 0,
+    subscribed_at: row.subscribed_at ?? null,
+  };
+}
+
+async function handleAdminBanUser(request, env, userId, ban) {
+  const admin = await requireAdmin(request, env);
+  const db = env.DB;
+  await getAdminTargetUser(db, admin, userId, { forbidSelf: ban });
+  await db
+    .prepare("UPDATE users SET banned_at = ? WHERE id = ?")
+    .bind(ban ? Date.now() : null, userId)
+    .run();
+  const updated = await db.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  return jsonResponse(200, { ok: true, user: adminUserSummary(updated) });
+}
+
+async function handleAdminSubscribeUser(request, env, userId) {
+  const admin = await requireAdmin(request, env);
+  const db = env.DB;
+  await getAdminTargetUser(db, admin, userId);
+  const body = await readJsonBody(request);
+  const credits = body.credits === undefined ? 1000 : body.credits;
+  if (!Number.isInteger(credits) || credits < 1 || credits > 100000) {
+    throw new HttpError(400, "Credits must be a whole number between 1 and 100,000.", "INVALID_CREDITS");
+  }
+  const now = Date.now();
+  await db
+    .prepare(
+      `UPDATE users
+       SET credits = credits + ?, subscription_status = 'active',
+           subscription_credits = COALESCE(subscription_credits, 0) + ?, subscribed_at = ?
+       WHERE id = ?`
+    )
+    .bind(credits, credits, now, userId)
+    .run();
+  const updated = await db.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  return jsonResponse(200, { ok: true, user: adminUserSummary(updated) });
+}
+
+async function handleAdminCancelSubscription(request, env, userId) {
+  const admin = await requireAdmin(request, env);
+  const db = env.DB;
+  const row = await getAdminTargetUser(db, admin, userId);
+  if (row.subscription_status !== "active") {
+    throw new HttpError(409, "This user has no active subscription.", "NO_ACTIVE_SUBSCRIPTION");
+  }
+  const remove = Math.min(row.credits || 0, row.subscription_credits || 0);
+  await db
+    .prepare(
+      `UPDATE users
+       SET credits = MAX(credits - ?, 0), subscription_status = 'cancelled',
+           subscription_credits = 0
+       WHERE id = ? AND subscription_status = 'active'`
+    )
+    .bind(remove, userId)
+    .run();
+  const updated = await db.prepare("SELECT * FROM users WHERE id = ?").bind(userId).first();
+  return jsonResponse(200, { ok: true, credits_removed: remove, user: adminUserSummary(updated) });
+}
+
+async function handleAdminDeleteUser(request, env, userId) {
+  const admin = await requireAdmin(request, env);
+  const db = env.DB;
+  const row = await getAdminTargetUser(db, admin, userId, { forbidSelf: true });
+  await db.batch([
+    db.prepare("DELETE FROM usage_log WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM payment_orders WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM api_keys WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+  ]);
+  return jsonResponse(200, { ok: true, deleted: true, email: row.email });
 }
 
 async function usageTotals(db, userId) {
@@ -1513,11 +1638,18 @@ async function requireApiKey(request, db) {
   }
   const keyHash = await sha256Hex(secret);
   const row = await db
-    .prepare("SELECT id, user_id, revoked_at FROM api_keys WHERE key_hash = ?")
+    .prepare(
+      `SELECT k.id, k.user_id, k.revoked_at, u.banned_at
+       FROM api_keys k JOIN users u ON u.id = k.user_id
+       WHERE k.key_hash = ?`
+    )
     .bind(keyHash)
     .first();
   if (!row || row.revoked_at != null) {
     throw new HttpError(401, "Invalid or revoked API key.", "invalid_api_key");
+  }
+  if (row.banned_at != null) {
+    throw new HttpError(403, "This account has been banned.", "account_banned");
   }
   return { keyId: row.id, userId: row.user_id };
 }
@@ -1601,6 +1733,36 @@ const API_ROUTES = [
   },
   { method: "GET", pattern: /^\/api\/admin\/payments$/, handler: handleAdminListPayments, needsDb: true },
   { method: "GET", pattern: /^\/api\/admin\/users$/, handler: handleAdminListUsers, needsDb: true },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/users\/([^/]+)\/ban$/,
+    handler: (request, env, match) => handleAdminBanUser(request, env, decodeURIComponent(match[1]), true),
+    needsDb: true,
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/users\/([^/]+)\/unban$/,
+    handler: (request, env, match) => handleAdminBanUser(request, env, decodeURIComponent(match[1]), false),
+    needsDb: true,
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/users\/([^/]+)\/subscribe$/,
+    handler: (request, env, match) => handleAdminSubscribeUser(request, env, decodeURIComponent(match[1])),
+    needsDb: true,
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/admin\/users\/([^/]+)\/cancel-subscription$/,
+    handler: (request, env, match) => handleAdminCancelSubscription(request, env, decodeURIComponent(match[1])),
+    needsDb: true,
+  },
+  {
+    method: "DELETE",
+    pattern: /^\/api\/admin\/users\/([^/]+)$/,
+    handler: (request, env, match) => handleAdminDeleteUser(request, env, decodeURIComponent(match[1])),
+    needsDb: true,
+  },
   {
     method: "POST",
     pattern: /^\/api\/admin\/payments\/([^/]+)\/approve$/,

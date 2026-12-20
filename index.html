@@ -1141,8 +1141,11 @@ function renderOrderDetail(){
   });
 }
 var adminUsersCache = [];
+var adminUsersTotals = { total_users: 0, paid_users: 0, free_users: 0, revenue_ngn: 0 };
 var adminUserFilter = "all";
 function renderAdminUsers(totals){
+  if(totals) adminUsersTotals = totals;
+  totals = adminUsersTotals;
   var body = document.getElementById("adminUsersBody");
   if(!body) return;
   var q = (document.getElementById("adminUserSearch") || {}).value || "";
@@ -1151,11 +1154,24 @@ function renderAdminUsers(totals){
     if(adminUserFilter === "free" && u.paid) return false;
     return !q || u.email.toLowerCase().includes(q.toLowerCase());
   }).map(function(u){
-    return "<tr><td>" + esc(u.email) + "</td><td>" +
-      (u.paid ? '<span class="status ok">Paid</span>' : '<span class="status grey">Free</span>') +
+    var isSelf = state.user && u.email.toLowerCase() === String(state.user.email || "").toLowerCase();
+    var badges = (u.paid ? '<span class="status ok">Paid</span>' : '<span class="status grey">Free</span>') +
+      (u.banned ? ' <span class="status" style="background:rgba(255,60,60,.16);color:#ff7b7b">Banned</span>' : "") +
+      (u.subscription_status === "active" ? ' <span class="status ok">Subscribed</span>' : "") +
+      (u.subscription_status === "cancelled" ? ' <span class="status grey">Cancelled</span>' : "");
+    var actions = '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      (u.banned
+        ? '<button type="button" class="btn btn-ghost btn-sm" data-admin-action="unban" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Unban</button>'
+        : '<button type="button" class="btn btn-danger btn-sm" data-admin-action="ban" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '"' + (isSelf ? " disabled" : "") + '>Ban</button>') +
+      '<button type="button" class="btn btn-primary btn-sm" data-admin-action="subscribe" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Subscribe</button>' +
+      (u.subscription_status === "active"
+        ? '<button type="button" class="btn btn-ghost btn-sm" data-admin-action="cancel-subscription" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '">Cancel sub</button>' : "") +
+      '<button type="button" class="btn btn-danger btn-sm" data-admin-action="delete" data-user-id="' + esc(u.id) + '" data-email="' + esc(u.email) + '"' + (isSelf ? " disabled" : "") + '>Delete</button></div>';
+    return "<tr><td>" + esc(u.email) + "</td><td>" + badges +
       "</td><td>" + fmt(u.credits) + "</td><td>" + fmt(u.total_credits_purchased) + "</td><td>" +
       fmtNgn(u.total_paid_ngn) + "</td><td>" + fmt(u.payments_count) + "</td><td>" +
-      esc(u.last_payment_at ? fmtDate(u.last_payment_at) : "—") + "</td><td>" + esc(fmtDate(u.created_at)) + "</td></tr>";
+      esc(u.last_payment_at ? fmtDate(u.last_payment_at) : "—") + "</td><td>" + esc(fmtDate(u.created_at)) +
+      "</td><td>" + actions + "</td></tr>";
   }).join("");
   var filterBtn = function(key, label){
     return '<button type="button" class="btn btn-sm ' + (adminUserFilter === key ? "btn-primary" : "btn-ghost") + '" data-user-filter="' + key + '">' + label + "</button>";
@@ -1166,10 +1182,45 @@ function renderAdminUsers(totals){
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
     filterBtn("all","All") + filterBtn("paid","Paid") + filterBtn("free","Free") +
     '<input class="input" id="adminUserSearch" placeholder="Search email" value="' + esc(q) + '" style="max-width:260px"></div>' +
-    (rows ? '<div class="table-scroll"><table><thead><tr><th>Email</th><th>Status</th><th>Credits</th><th>Purchased</th><th>Paid total</th><th>Payments</th><th>Last payment</th><th>Joined</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
+    (rows ? '<div class="table-scroll"><table><thead><tr><th>Email</th><th>Status</th><th>Credits</th><th>Purchased</th><th>Paid total</th><th>Payments</th><th>Last payment</th><th>Joined</th><th>Actions</th></tr></thead><tbody>' + rows + "</tbody></table></div>"
           : '<p style="color:var(--muted)">No users match.</p>') + "</div>";
   body.querySelectorAll("[data-user-filter]").forEach(function(btn){
     btn.addEventListener("click", function(){ adminUserFilter = btn.getAttribute("data-user-filter"); renderAdminUsers(totals); });
+  });
+  body.querySelectorAll("[data-admin-action]").forEach(function(btn){
+    btn.addEventListener("click", async function(){
+      var action = btn.getAttribute("data-admin-action");
+      var id = btn.getAttribute("data-user-id");
+      var email = btn.getAttribute("data-email");
+      var bodyPayload = {};
+      if(action === "ban" && !window.confirm("Ban " + email + "? They will be logged out, cannot log in, and their API keys will stop working.")) return;
+      if(action === "unban" && !window.confirm("Unban " + email + "?")) return;
+      if(action === "subscribe"){
+        var amount = window.prompt("Subscribe " + email + " — how many credits to add?", "1000");
+        if(amount === null) return;
+        var credits = Number(amount);
+        if(!Number.isInteger(credits) || credits < 1 || credits > 100000){ toast("Enter a whole number of credits between 1 and 100,000."); return; }
+        bodyPayload = { credits: credits };
+      }
+      if(action === "cancel-subscription" && !window.confirm("Cancel subscription for " + email + "? Remaining subscription credits will be removed from their balance.")) return;
+      if(action === "delete"){
+        if(!window.confirm("Delete account " + email + " permanently? Their keys, usage and payments will be deleted.")) return;
+        var typed = window.prompt("Type the email to confirm deletion: " + email);
+        if(typed !== email){ toast("Deletion cancelled — email did not match."); return; }
+      }
+      btn.disabled = true;
+      try{
+        if(action === "delete"){
+          await api("/api/admin/users/" + encodeURIComponent(id), { method: "DELETE" });
+          toast("Account deleted.");
+        }else{
+          await api("/api/admin/users/" + encodeURIComponent(id) + "/" + action, { method: "POST", body: bodyPayload });
+          toast(action === "ban" ? "Account banned." : action === "unban" ? "Account unbanned." :
+                action === "subscribe" ? "Subscribed — credits added." : "Subscription cancelled.");
+        }
+        await loadAdminPayments();
+      }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
+    });
   });
   var search = document.getElementById("adminUserSearch");
   if(search) search.addEventListener("input", function(){
