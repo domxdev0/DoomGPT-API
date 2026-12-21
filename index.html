@@ -423,6 +423,61 @@ input[type=range]{width:100%;accent-color:var(--red-deep);margin-top:10px;height
 .tx-hash{font-family:var(--mono);overflow-wrap:anywhere;word-break:break-all}
 .pay-ai .ai-detail{color:var(--muted);font-size:13.5px;margin-top:9px;overflow-wrap:anywhere;line-height:1.55}
 
+
+/* ---------- checkout popup (pricing/console pack click) ---------- */
+#checkoutBackdrop .checkout-modal{max-width:560px;padding:0;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.checkout-head{position:sticky;top:0;z-index:3;display:flex;align-items:flex-start;gap:16px;
+  padding:26px 28px 14px;background:#0d0d0d;border-bottom:1px solid var(--border)}
+.checkout-head-main{min-width:0;flex:1}
+.checkout-head h2{margin-bottom:6px}
+.checkout-head .modal-sub{margin-bottom:0}
+#checkoutBackdrop .modal-close{float:none;flex:none;width:48px;height:48px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:22px}
+#checkoutBody{padding:20px 28px 28px}
+.checkout-modal .btn{width:auto;margin-top:0;min-height:48px}
+.checkout-modal .input{min-height:56px;font-size:16px;padding:15px 16px;border-radius:10px;background:#000}
+.checkout-modal .field label{font-size:14.5px}
+.checkout-pack-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:16px}
+.checkout-pack{min-height:58px;padding:10px 8px;border:1px solid var(--border2);border-radius:10px;
+  background:transparent;color:var(--body);display:grid;gap:2px;justify-items:center;cursor:pointer}
+.checkout-pack b{color:var(--text);font-size:14.5px}
+.checkout-pack span{font-size:13px;color:var(--muted)}
+.checkout-pack.active{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);background:rgba(229,9,20,.1)}
+.checkout-pack[disabled]{opacity:.5}
+.checkout-tabs .btn{flex:1 1 160px}
+.pay-detail-box p{margin-top:10px;line-height:1.6}
+.pay-detail-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--border);margin-top:11px}
+.pay-detail-row:first-of-type{margin-top:14px}
+.pay-detail-label{flex:0 0 128px;color:var(--muted);font-size:13.5px;font-weight:650}
+.pay-detail-value{flex:1;min-width:0;overflow-wrap:anywhere}
+.pay-detail-value .wallet-address{margin:0}
+.copy-detail-btn{flex:none;min-height:48px!important;padding:10px 16px}
+.proof-preview{display:block;max-width:100%;max-height:180px;border-radius:10px;border:1px solid var(--border2);margin-top:12px;object-fit:contain;background:#000}
+.proof-file-name{color:var(--muted);font-size:13.5px;margin-top:8px;overflow-wrap:anywhere}
+.checkout-loading{color:var(--muted);padding:26px 0;text-align:center;font-size:15.5px}
+.checkout-note{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:16px}
+.checkout-status{margin-top:16px;line-height:1.65}
+.checkout-done-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.checkout-done-actions .btn{width:100%;min-height:54px}
+#checkoutRetry{width:100%;min-height:54px}
+.payment-submit-wrap{margin-top:6px}
+.checkout-modal .payment-submit-wrap{position:sticky;bottom:0;margin:18px -28px -28px;
+  padding:16px 28px calc(16px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,transparent,#0d0d0d 34%)}
+.checkout-modal .payment-submit-wrap .btn{width:100%;min-height:58px;font-size:16.5px}
+@media(max-width:680px){
+  #checkoutBackdrop{padding:0;align-items:stretch;justify-content:stretch;background:#000;backdrop-filter:none;-webkit-backdrop-filter:none}
+  #checkoutBackdrop .checkout-modal{width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;
+    border:none;border-radius:0;display:flex;flex-direction:column}
+  .checkout-head{padding:calc(14px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 14px max(20px,env(safe-area-inset-left))}
+  #checkoutBody{flex:1;padding:18px max(20px,env(safe-area-inset-right)) 24px max(20px,env(safe-area-inset-left))}
+  .checkout-pack-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .checkout-pack{min-height:60px}
+  .pay-detail-label{flex-basis:104px}
+  .checkout-modal .payment-submit-wrap{margin:18px -20px -24px;padding:16px 20px calc(16px + env(safe-area-inset-bottom))}
+  .checkout-done-actions{grid-template-columns:minmax(0,1fr)}
+}
+
 /* ---------- responsive ---------- */
 @media(max-width:1020px){
   .admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -1084,6 +1139,20 @@ body.modal-open{overflow:hidden}
   </div>
 </div>
 
+
+<div class="modal-backdrop" id="checkoutBackdrop" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+  <div class="modal checkout-modal">
+    <div class="checkout-head">
+      <div class="checkout-head-main">
+        <h2 id="checkoutTitle">Buy credits</h2>
+        <p class="modal-sub" id="checkoutSub">Pick a pack and pay here.</p>
+      </div>
+      <button class="modal-close" id="checkoutClose" aria-label="Close checkout">&times;</button>
+    </div>
+    <div id="checkoutBody"></div>
+  </div>
+</div>
+
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
@@ -1378,7 +1447,7 @@ function renderNav(){
             "</div></div></div>" +
           '<a class="profile-item" role="menuitem" href="#/console"><span class="pi-icon" aria-hidden="true">&gt;_</span>Console</a>' +
           '<a class="profile-item" role="menuitem" href="#/keys"><span class="pi-icon" aria-hidden="true">sk</span>API keys</a>' +
-          '<a class="profile-item" role="menuitem" href="#/console" id="profileBuyCredits"><span class="pi-icon" aria-hidden="true">+</span>Buy credits</a>' +
+          '<button type="button" class="profile-item" role="menuitem" id="profileBuyCredits"><span class="pi-icon" aria-hidden="true">+</span>Buy credits</button>' +
           '<div class="profile-divider"></div>' +
           '<button type="button" class="profile-item" role="menuitem" id="profileChangePassword"><span class="pi-icon" aria-hidden="true">**</span>Change password</button>' +
           '<button type="button" class="profile-item danger" role="menuitem" id="logoutBtn"><span class="pi-icon" aria-hidden="true">&larr;</span>Log out</button>' +
@@ -1395,10 +1464,8 @@ function renderNav(){
       if(ev.target.closest("a")) closeProfileMenu();
     });
     document.getElementById("profileBuyCredits").addEventListener("click", function(){
-      setTimeout(function(){
-        var el = document.getElementById("paymentsBody");
-        if(el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 350);
+      closeProfileMenu();
+      openCheckout(100, "bank");
     });
     document.getElementById("profileChangePassword").addEventListener("click", function(){
       closeProfileMenu();
@@ -1407,7 +1474,8 @@ function renderNav(){
     document.getElementById("logoutBtn").addEventListener("click", async function(){
       closeProfileMenu();
       try{ await api("/api/auth/logout", { method: "POST", body: {} }); }catch(e){}
-      state.user = null; renderNav(); toast("Logged out. See you soon.");
+      state.user = null; pendingCheckout = null; resetCheckoutState(); closeCheckout();
+      renderNav(); toast("Logged out. See you soon.");
       location.hash = "#/"; render();
     });
   } else {
@@ -1642,45 +1710,33 @@ function landingHTML(){
       '<div class="card"><div class="model-name">Mini</div>' +
         '<div class="price-big">₦150 <small>/ 10 credits</small></div>' +
         '<ul class="check-list"><li>~10,000 tokens</li><li>Try the API cheap</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li></ul>' +
-        (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
-          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+        '<button type="button" class="btn btn-primary" data-buy-pack="10">Buy 10 credits — ₦150</button>' +
       "</div>" +
       '<div class="card"><div class="model-name">Basic</div>' +
         '<div class="price-big">₦750 <small>/ 50 credits</small></div>' +
         '<ul class="check-list"><li>~50,000 tokens</li><li>For testing your app</li><li>Credits charged only on success</li></ul>' +
-        (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
-          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+        '<button type="button" class="btn btn-primary" data-buy-pack="50">Buy 50 credits — ₦750</button>' +
       "</div>" +
       '<div class="card featured"><div class="model-name">Starter <span class="badge">Start here</span></div>' +
         '<div class="price-big">₦1,500 <small>/ 100 credits</small></div>' +
         '<ul class="check-list"><li>~100,000 tokens</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li><li>Up to 10 active API keys</li><li>Playground and usage console</li><li>20 requests/minute per key</li></ul>' +
-        (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
-          : '<button type="button" class="btn btn-primary" id="pricingSignupBtn">Sign up to buy credits</button>') +
+        '<button type="button" class="btn btn-primary" data-buy-pack="100">Buy 100 credits — ₦1,500</button>' +
       "</div>" +
       '<div class="card"><div class="model-name">Growth</div>' +
         '<div class="price-big">₦7,500 <small>/ 500 credits</small></div>' +
         '<ul class="check-list"><li>~500,000 tokens</li><li>Same rate for both models</li><li>Balance never goes negative</li></ul>' +
-        (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
-          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+        '<button type="button" class="btn btn-primary" data-buy-pack="500">Buy 500 credits — ₦7,500</button>' +
       "</div>" +
       '<div class="card"><div class="model-name">Pro</div>' +
         '<div class="price-big">₦15,000 <small>/ 1,000 credits</small></div>' +
         '<ul class="check-list"><li>~1M tokens</li><li>For growing apps</li><li>Top up anytime by bank transfer or USDT</li></ul>' +
-        (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
-          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+        '<button type="button" class="btn btn-primary" data-buy-pack="1000">Buy 1,000 credits — ₦15,000</button>' +
       "</div>" +
       '<div class="card"><div class="model-name">Scale</div>' +
         '<div class="price-big">₦75,000 <small>/ 5,000 credits</small></div>' +
         '<ul class="check-list"><li>~5M tokens</li><li>For production apps</li><li>Upload your receipt for faster AI confirmation</li></ul>' +
-        (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
-          : '<button type="button" class="btn btn-primary" id="pricingBuyBtn">Sign up to buy credits</button>') +
-        '<p class="soon-note">Pay by bank transfer (Nigeria) or USDT (worldwide) from your console. New accounts start at 0 credits — buy a pack before your first API call.</p>' +
+        '<button type="button" class="btn btn-primary" data-buy-pack="5000">Buy 5,000 credits — ₦75,000</button>' +
+        '<p class="soon-note">Tap a pack to pay right here by bank transfer (Nigeria) or USDT (worldwide). New accounts start at 0 credits — buy a pack before your first API call.</p>' +
       "</div>" +
 "</div></div></section>" +
 
@@ -1692,7 +1748,7 @@ function landingHTML(){
       "<details><summary>What if I forget my password?</summary><p>Tap <b>Forgot password?</b> on the log-in screen and we email you a 6-digit reset code. Already logged in? Open your profile menu (top right) and choose <b>Change password</b>. Temporary/disposable email addresses can't sign up, and new accounts verify their email with a 6-digit code before buying credits or generating keys.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
-      "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — from your console — by bank transfer in Nigeria or by USDT from anywhere in the world. Packs start small: 10 credits (₦150 / 0.10 USDT), 50 credits (₦750 / 0.50 USDT), and 100 credits (₦1,500 / 1 USDT), up to 500, 1,000, and 5,000 credits, with the exact amount shown before you pay. For bank transfer, put your order reference as the narration and submit your sender details. For USDT, send the exact amount on the network shown, then submit your transaction hash. Either way, upload your payment screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
+      "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — tap a pack above and pay in the popup — by bank transfer in Nigeria or by USDT from anywhere in the world. Packs start small: 10 credits (₦150 / 0.10 USDT), 50 credits (₦750 / 0.50 USDT), and 100 credits (₦1,500 / 1 USDT), up to 500, 1,000, and 5,000 credits, with the exact amount shown before you pay. For bank transfer, put your order reference as the narration and submit your sender details. For USDT, send the exact amount on the network shown, then submit your transaction hash. Either way, upload your payment screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
       "<details><summary>Is the API OpenAI-compatible?</summary><p>Yes, for chat completions. <code>POST /v1/chat/completions</code> accepts the familiar <code>model</code> + <code>messages</code> shape and returns <code>choices[0].message.content</code> with a <code>usage</code> block, so existing client code needs only a new base URL, key, and model name.</p></details>" +
     "</div></div></section>" +
 
@@ -1721,6 +1777,11 @@ function bindLanding(){
   app.querySelectorAll("[data-open-auth]").forEach(function(b){
     b.addEventListener("click", function(){ openAuth(b.getAttribute("data-open-auth")); });
   });
+  app.querySelectorAll("[data-buy-pack]").forEach(function(b){
+    b.addEventListener("click", function(){
+      openCheckout(Number(b.getAttribute("data-buy-pack")), "bank");
+    });
+  });
   var installBtn = document.getElementById("installAppBtn");
   if(installBtn) installBtn.addEventListener("click", async function(){
     if(window.__deferredInstall){
@@ -1733,7 +1794,7 @@ function bindLanding(){
       toast("Use your browser menu: Add to Home Screen / Install app.");
     }
   });
-  ["heroSignupBtn","pricingSignupBtn","pricingBuyBtn","ctaSignupBtn","guideSignupBtn","guideSignupBtn2"].forEach(function(id){
+  ["heroSignupBtn","ctaSignupBtn","guideSignupBtn","guideSignupBtn2"].forEach(function(id){
     var b = document.getElementById(id);
     if(b) b.addEventListener("click", function(){ openAuth("signup"); });
   });
@@ -1757,8 +1818,6 @@ function guestGateHTML(title, text){
     "</div></div>" + footerHTML();
 }
 function bindGuestGate(){
-  var buyBtn = document.getElementById("pricingBuyBtn");
-  if(buyBtn) buyBtn.addEventListener("click", function(){ openAuth("signup"); });
   app.querySelectorAll("[data-open-auth]").forEach(function(b){
     b.addEventListener("click", function(){ openAuth(b.getAttribute("data-open-auth")); });
   });
@@ -1934,77 +1993,156 @@ function renderPayments(){
     });
   });
   body.querySelectorAll("[data-pack]").forEach(function(btn){
-    btn.addEventListener("click", async function(){
-      btn.disabled = true;
-      try{
-        var res = await api("/api/payments/orders", { method: "POST", body: { credits: Number(btn.getAttribute("data-pack")), method: payMethod } });
-        currentOrder = res.order;
-        toast(payMethod === "usdt"
-          ? "Order created — send the exact USDT amount shown"
-          : "Order created — transfer using reference " + currentOrder.reference);
-        await loadPayments();
-      }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
+    btn.addEventListener("click", function(){
+      openCheckout(Number(btn.getAttribute("data-pack")), payMethod);
     });
   });
   renderOrderDetail();
 }
-function renderUsdtOrderDetail(el, o){
-  var usdt = o.usdt || {};
-  var amount = Number(usdt.amount_usdt != null ? usdt.amount_usdt : (o.amount_usdt != null ? o.amount_usdt : o.amount_usd)).toFixed(2);
-  el.innerHTML =
-    '<div class="alert info show"><b style="color:var(--text)">Send exactly ' + amount + " USDT for " + fmt(o.pack_credits) + ' credits</b><br>' +
-    "Network: <b>" + esc(usdt.network || "") + "</b> only<br>" +
-    'Wallet address:<span class="wallet-address" id="usdtWalletAddress">' + esc(usdt.address || "") + "</span>" +
-    '<button type="button" class="btn btn-ghost btn-sm" id="copyUsdtAddress">Copy wallet address</button><br>' +
-    "Order reference: <b class=\"mono\">" + esc(o.reference) + "</b><br>" +
-    "<b>Warning:</b> send the exact amount on the " + esc(usdt.network || "correct") +
-    " network only. Sending on the wrong network or the wrong amount can lose your funds.</div>" +
-    (o.status === "submitted"
-      ? '<p style="color:var(--muted)">Thanks — ' + (o.ai_status === "verified" ? "AI verified your screenshot; final confirmation is quick." : "we are confirming your USDT payment.") + ' Your credits will appear here once approved.</p><p>' + aiBadge(o) + (o.ai_detail ? ' <span style="color:var(--muted)">' + esc(o.ai_detail) + "</span>" : "") + "</p>"
-      : '<form id="paymentSubmitForm"><div class="form-row">' +
-        '<div class="field"><label for="txHash">Transaction hash (optional)</label><input class="input mono" id="txHash" maxlength="200" placeholder="Paste the tx hash from your wallet"></div>' +
-        '<div class="field"><label for="senderWallet">Your sending wallet (optional)</label><input class="input mono" id="senderWallet" maxlength="200" placeholder="Wallet address you sent from"></div>' +
-        '<div class="field"><label for="proofFile">Payment screenshot (faster AI confirmation)</label><input class="input" id="proofFile" type="file" accept="image/png,image/jpeg,image/webp"><p style="color:var(--muted);margin:6px 0 0">Make sure the USDT amount and destination wallet address are visible. Screenshots that do not match are deleted.</p></div>' +
-        '<button type="submit" class="btn btn-primary" id="paymentSubmitBtn">I have sent USDT</button></div></form>');
-  var copyBtn = document.getElementById("copyUsdtAddress");
-  if(copyBtn) copyBtn.addEventListener("click", async function(){
-    var address = usdt.address || "";
-    try{
-      await navigator.clipboard.writeText(address);
-      toast("Wallet address copied");
-    }catch(e){
-      var node = document.getElementById("usdtWalletAddress");
-      if(node && window.getSelection){
-        var range = document.createRange();
-        range.selectNodeContents(node);
-        var sel = window.getSelection();
-        sel.removeAllRanges(); sel.addRange(range);
-      }
-      toast("Copy the highlighted wallet address");
+/* ---- shared order detail (console panel + checkout popup) ----
+   One renderer/binder for both surfaces; `prefix` keeps element ids
+   unique when the popup sits over the console. */
+function copyRowHTML(label, valueHTML, copyValue, copyLabel){
+  return '<div class="pay-detail-row"><span class="pay-detail-label">' + label + '</span>' +
+    '<span class="pay-detail-value">' + valueHTML + '</span>' +
+    (copyValue != null
+      ? '<button type="button" class="btn btn-ghost btn-sm copy-detail-btn" data-copy-value="' +
+        esc(copyValue) + '" data-copy-label="' + esc(copyLabel || label) + '">Copy</button>'
+      : "") +
+    "</div>";
+}
+function proofFieldHTML(prefix, hint){
+  return '<div class="field"><label for="' + prefix + 'proofFile">Payment screenshot (faster AI confirmation)</label>' +
+    '<input class="input" id="' + prefix + 'proofFile" type="file" accept="image/png,image/jpeg,image/webp">' +
+    '<img class="proof-preview" id="' + prefix + 'proofPreview" alt="Selected payment screenshot" style="display:none">' +
+    '<p class="proof-file-name" id="' + prefix + 'proofName" style="display:none"></p>' +
+    '<p style="color:var(--muted);margin:6px 0 0">' + hint + "</p></div>";
+}
+function orderDetailHTML(o, prefix){
+  prefix = prefix || "";
+  var head, form = "";
+  if(o.method === "usdt"){
+    var usdt = o.usdt || {};
+    var amount = Number(usdt.amount_usdt != null ? usdt.amount_usdt
+      : (o.amount_usdt != null ? o.amount_usdt : o.amount_usd)).toFixed(2);
+    head = '<div class="alert info show pay-detail-box"><b style="color:var(--text)">Send exactly ' +
+      amount + " USDT for " + fmt(o.pack_credits) + " credits</b>" +
+      copyRowHTML("Amount", "<b>" + amount + " USDT</b>", amount, "USDT amount") +
+      copyRowHTML("Network", "<b>" + esc(usdt.network || o.network || "") + "</b> only", null) +
+      copyRowHTML("Wallet address",
+        '<span class="wallet-address" id="' + prefix + 'usdtWalletAddress">' + esc(usdt.address || "") + "</span>",
+        usdt.address || "", "Wallet address") +
+      copyRowHTML("Order reference", '<b class="mono">' + esc(o.reference) + "</b>", o.reference, "Order reference") +
+      "<p><b>Warning:</b> send the exact amount on the " + esc(usdt.network || o.network || "correct") +
+      " network only. Sending on the wrong network or the wrong amount can lose your funds.</p></div>";
+    if(o.status === "pending"){
+      form = '<form id="' + prefix + 'paymentSubmitForm" class="payment-submit-form"><div class="form-row">' +
+        '<div class="field"><label for="' + prefix + 'txHash">Transaction hash (optional)</label>' +
+        '<input class="input mono" id="' + prefix + 'txHash" maxlength="200" autocomplete="off" placeholder="Paste the tx hash from your wallet"></div>' +
+        '<div class="field"><label for="' + prefix + 'senderWallet">Your sending wallet (optional)</label>' +
+        '<input class="input mono" id="' + prefix + 'senderWallet" maxlength="200" autocomplete="off" placeholder="Wallet address you sent from"></div>' +
+        proofFieldHTML(prefix, "Make sure the USDT amount and destination wallet address are visible. Screenshots that do not match are deleted.") +
+        '<div class="payment-submit-wrap"><button type="submit" class="btn btn-primary" id="' + prefix +
+        'paymentSubmitBtn">I have sent USDT</button></div></div></form>';
+    }
+  } else {
+    var bank = o.bank || {};
+    head = '<div class="alert info show pay-detail-box"><b style="color:var(--text)">Transfer ' +
+      fmtNgn(o.amount_ngn) + " for " + fmt(o.pack_credits) + " credits</b>" +
+      copyRowHTML("Bank", "<b>" + esc(bank.bank_name || "") + "</b>", null) +
+      copyRowHTML("Account number", '<b class="mono">' + esc(bank.account_number || "") + "</b>",
+        bank.account_number || "", "Account number") +
+      copyRowHTML("Amount", "<b>" + fmtNgn(o.amount_ngn) + "</b>", String(o.amount_ngn), "Amount") +
+      copyRowHTML("Narration / reference", '<b class="mono">' + esc(o.reference) + "</b>",
+        o.reference, "Narration reference") +
+      (o.instructions ? "<p>" + esc(o.instructions) + "</p>" : "") + "</div>";
+    if(o.status === "pending"){
+      form = '<form id="' + prefix + 'paymentSubmitForm" class="payment-submit-form"><div class="form-row">' +
+        '<div class="field"><label for="' + prefix + 'senderName">Sender name</label>' +
+        '<input class="input" id="' + prefix + 'senderName" required maxlength="120" autocomplete="name" placeholder="Name on your bank account"></div>' +
+        '<div class="field"><label for="' + prefix + 'senderBank">Sender bank</label>' +
+        '<input class="input" id="' + prefix + 'senderBank" required maxlength="120" autocomplete="off" placeholder="e.g. GTBank"></div>' +
+        '<div class="field"><label for="' + prefix + 'transferRef">Transfer reference</label>' +
+        '<input class="input" id="' + prefix + 'transferRef" required maxlength="120" autocomplete="off" placeholder="Reference from your bank app"></div>' +
+        proofFieldHTML(prefix, "Make sure the recipient name and amount are visible. Screenshots that do not match are deleted.") +
+        '<div class="payment-submit-wrap"><button type="submit" class="btn btn-primary" id="' + prefix +
+        'paymentSubmitBtn">I have transferred</button></div></div></form>';
+    }
+  }
+  if(o.status === "approved"){
+    return head + '<div class="alert info show checkout-status"><b style="color:var(--text)">Credits added!</b> ' +
+      fmt(o.pack_credits) + " credits are on your account. " + aiBadge(o) +
+      (o.ai_detail ? ' <span style="color:var(--muted)">' + esc(o.ai_detail) + "</span>" : "") + "</div>";
+  }
+  if(o.status === "submitted"){
+    return head + '<div class="checkout-status"><p style="color:var(--muted)">Thanks — ' +
+      (o.ai_status === "verified"
+        ? "AI verified your screenshot; final confirmation is quick."
+        : "we are confirming your payment.") +
+      " Your credits will appear once approved. This order is saved in your console.</p><p>" +
+      aiBadge(o) + (o.ai_detail ? ' <span style="color:var(--muted)">' + esc(o.ai_detail) + "</span>" : "") +
+      "</p></div>";
+  }
+  if(o.status === "rejected"){
+    return head + '<div class="alert error show checkout-status">This payment was not confirmed. ' +
+      "Check the amount and details, then start a new order if you still want these credits.</div>";
+  }
+  return head + form;
+}
+function bindOrderDetail(el, o, prefix, handlers){
+  prefix = prefix || "";
+  handlers = handlers || {};
+  el.querySelectorAll("[data-copy-value]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      copyText(btn.getAttribute("data-copy-value"),
+        (btn.getAttribute("data-copy-label") || "Value") + " copied");
+    });
+  });
+  var proofInput = el.querySelector("#" + prefix + "proofFile");
+  if(proofInput) proofInput.addEventListener("change", function(){
+    var file = proofInput.files && proofInput.files[0];
+    var img = el.querySelector("#" + prefix + "proofPreview");
+    var name = el.querySelector("#" + prefix + "proofName");
+    if(file && img){
+      img.src = URL.createObjectURL(file);
+      img.style.display = "";
+    }
+    if(file && name){
+      name.textContent = "Selected: " + file.name;
+      name.style.display = "";
     }
   });
-  var form = document.getElementById("paymentSubmitForm");
-  if(form) form.addEventListener("submit", async function(ev){
+  var form = el.querySelector("#" + prefix + "paymentSubmitForm");
+  if(!form) return;
+  form.addEventListener("submit", async function(ev){
     ev.preventDefault();
-    var btn = document.getElementById("paymentSubmitBtn");
+    var btn = el.querySelector("#" + prefix + "paymentSubmitBtn");
+    var idleText = o.method === "usdt" ? "I have sent USDT" : "I have transferred";
     btn.disabled = true; btn.textContent = "Submitting…";
     try{
-      var payload = {
-        tx_hash: document.getElementById("txHash").value.trim(),
-        sender_wallet: document.getElementById("senderWallet").value.trim()
-      };
-      var proofInput = document.getElementById("proofFile");
-      if(proofInput && proofInput.files && proofInput.files[0]){
+      var payload = o.method === "usdt"
+        ? { tx_hash: el.querySelector("#" + prefix + "txHash").value.trim(),
+            sender_wallet: el.querySelector("#" + prefix + "senderWallet").value.trim() }
+        : { sender_name: el.querySelector("#" + prefix + "senderName").value.trim(),
+            sender_bank: el.querySelector("#" + prefix + "senderBank").value.trim(),
+            transfer_reference: el.querySelector("#" + prefix + "transferRef").value.trim() };
+      var proof = el.querySelector("#" + prefix + "proofFile");
+      if(proof && proof.files && proof.files[0]){
         btn.textContent = "Checking screenshot with AI…";
-        payload.proof_image = await compressProofImage(proofInput.files[0]);
+        payload.proof_image = await compressProofImage(proof.files[0]);
       }
-      var res = await api("/api/payments/orders/" + encodeURIComponent(o.id) + "/submit", { method: "POST", body: payload });
-      currentOrder = res.order;
-      toast(res.order.status === "approved" ? "AI verified — credits added!" : "Submitted — we will confirm your USDT payment.");
-      if(res.order.status === "approved") currentOrder = null;
-      await loadPayments();
-      loadAdminPayments();
-    }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "I have sent USDT"; }
+      var res = await api("/api/payments/orders/" + encodeURIComponent(o.id) + "/submit",
+        { method: "POST", body: payload });
+      currentOrder = res.order.status === "approved" ? null : res.order;
+      toast(res.order.status === "approved"
+        ? "AI verified — credits added!"
+        : "Submitted — we will confirm your payment.");
+      if(handlers.onSubmitted) await handlers.onSubmitted(res.order);
+      else { await loadPayments(); loadAdminPayments(); }
+    }catch(e){
+      if(handlers.onError) handlers.onError(e); else toast(friendlyError(e));
+      btn.disabled = false; btn.textContent = idleText;
+    }
   });
 }
 function renderOrderDetail(){
@@ -2012,47 +2150,270 @@ function renderOrderDetail(){
   if(!el) return;
   var o = currentOrder;
   if(!o || (o.status !== "pending" && o.status !== "submitted")){ el.innerHTML = ""; return; }
-  if(o.method === "usdt") return renderUsdtOrderDetail(el, o);
-  var bank = o.bank || {};
-  el.innerHTML =
-    '<div class="alert info show"><b style="color:var(--text)">Transfer ' + fmtNgn(o.amount_ngn) + " for " + fmt(o.pack_credits) + ' credits</b><br>' +
-    "Bank: <b>" + esc(bank.bank_name || "") + "</b><br>" +
-    "Account number: <b class=\"mono\">" + esc(bank.account_number || "") + "</b><br>" +
-    "Narration / reference: <b class=\"mono\">" + esc(o.reference) + "</b><br>" +
-    esc(o.instructions || "") + "</div>" +
-    (o.status === "submitted"
-      ? '<p style="color:var(--muted)">Thanks — ' + (o.ai_status === "verified" ? "AI verified your screenshot; final confirmation is quick." : "we are confirming your transfer.") + ' Your credits will appear here once approved.</p><p>' + aiBadge(o) + (o.ai_detail ? ' <span style="color:var(--muted)">' + esc(o.ai_detail) + "</span>" : "") + "</p>"
-      : '<form id="paymentSubmitForm"><div class="form-row">' +
-        '<div class="field"><label for="senderName">Sender name</label><input class="input" id="senderName" required maxlength="120" placeholder="Name on your bank account"></div>' +
-        '<div class="field"><label for="senderBank">Sender bank</label><input class="input" id="senderBank" required maxlength="120" placeholder="e.g. GTBank"></div>' +
-        '<div class="field"><label for="transferRef">Transfer reference</label><input class="input" id="transferRef" required maxlength="120" placeholder="Reference from your bank app"></div>' +
-        '<div class="field"><label for="proofFile">Transfer screenshot (faster AI confirmation)</label><input class="input" id="proofFile" type="file" accept="image/png,image/jpeg,image/webp"><p style="color:var(--muted);margin:6px 0 0">Make sure the recipient name and amount are visible. Screenshots that do not match are deleted.</p></div>' +
-        '<button type="submit" class="btn btn-primary" id="paymentSubmitBtn">I have transferred</button></div></form>');
-  var form = document.getElementById("paymentSubmitForm");
-  if(form) form.addEventListener("submit", async function(ev){
-    ev.preventDefault();
-    var btn = document.getElementById("paymentSubmitBtn");
-    btn.disabled = true; btn.textContent = "Submitting…";
-    try{
-      var payload = {
-        sender_name: document.getElementById("senderName").value.trim(),
-        sender_bank: document.getElementById("senderBank").value.trim(),
-        transfer_reference: document.getElementById("transferRef").value.trim()
-      };
-      var proofInput = document.getElementById("proofFile");
-      if(proofInput && proofInput.files && proofInput.files[0]){
-        btn.textContent = "Checking screenshot with AI…";
-        payload.proof_image = await compressProofImage(proofInput.files[0]);
-      }
-      var res = await api("/api/payments/orders/" + encodeURIComponent(o.id) + "/submit", { method: "POST", body: payload });
-      currentOrder = res.order;
-      toast(res.order.status === "approved" ? "AI verified — credits added!" : "Submitted — we will confirm your transfer.");
-      if(res.order.status === "approved") currentOrder = null;
-      await loadPayments();
-      loadAdminPayments();
-    }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "I have transferred"; }
-  });
+  el.innerHTML = orderDetailHTML(o, "");
+  bindOrderDetail(el, o, "", {});
 }
+
+/* ---- checkout popup: pricing/console pack click -> pay right here ---- */
+var PACK_FALLBACK = [
+  { credits: 10, amount_usd: 0.1, amount_usdt: 0.1, amount_ngn: 150 },
+  { credits: 50, amount_usd: 0.5, amount_usdt: 0.5, amount_ngn: 750 },
+  { credits: 100, amount_usd: 1, amount_usdt: 1, amount_ngn: 1500 },
+  { credits: 500, amount_usd: 5, amount_usdt: 5, amount_ngn: 7500 },
+  { credits: 1000, amount_usd: 10, amount_usdt: 10, amount_ngn: 15000 },
+  { credits: 5000, amount_usd: 50, amount_usdt: 50, amount_ngn: 75000 }
+];
+var pendingCheckout = null;   /* guest picked a pack; resume after auth/verify */
+var checkoutState = { pack: 100, method: "bank", order: null, data: null,
+                      busy: false, error: "", orders: {} };
+function checkoutPacks(){
+  return (checkoutState.data && checkoutState.data.packs) || PACK_FALLBACK;
+}
+function checkoutPackInfo(credits){
+  return checkoutPacks().find(function(pk){ return pk.credits === credits; })
+    || PACK_FALLBACK.find(function(pk){ return pk.credits === credits; })
+    || PACK_FALLBACK[2];
+}
+function checkoutPriceLabel(pk, method){
+  return method === "usdt"
+    ? Number(pk.amount_usdt != null ? pk.amount_usdt : pk.amount_usd).toFixed(2) + " USDT"
+    : fmtNgn(pk.amount_ngn);
+}
+function checkoutConfigured(){
+  var data = checkoutState.data || {};
+  return {
+    bank: data.bank_configured != null ? !!data.bank_configured : !!data.payments_configured,
+    usdt: !!data.usdt_configured
+  };
+}
+function resetCheckoutState(){
+  checkoutState.order = null;
+  checkoutState.data = null;
+  checkoutState.orders = {};
+  checkoutState.error = "";
+  checkoutState.busy = false;
+}
+function closeCheckout(){
+  var backdrop = document.getElementById("checkoutBackdrop");
+  if(backdrop) backdrop.classList.remove("open");
+  var anyOpen = ["authBackdrop","verifyBackdrop","changePasswordBackdrop","checkoutBackdrop"]
+    .some(function(id){
+      var el = document.getElementById(id);
+      return el && el.classList.contains("open");
+    });
+  if(!anyOpen) document.body.classList.remove("modal-open");
+}
+function resumePendingCheckout(){
+  if(!pendingCheckout || !state.user || needsVerification()) return false;
+  var pending = pendingCheckout;
+  pendingCheckout = null;
+  openCheckout(pending.credits, pending.method);
+  return true;
+}
+async function ensureCheckoutOrder(){
+  var key = checkoutState.pack + ":" + checkoutState.method;
+  var cached = checkoutState.orders[key];
+  if(cached && (cached.status === "pending" || cached.status === "submitted")){ checkoutState.order = cached; return cached; }
+  var existing = ((checkoutState.data && checkoutState.data.orders) || []).find(function(o){
+    return o.status === "pending" && o.pack_credits === checkoutState.pack &&
+      (o.method || "bank") === checkoutState.method;
+  });
+  if(existing){
+    checkoutState.orders[key] = existing;
+    checkoutState.order = existing;
+    currentOrder = existing;
+    return existing;
+  }
+  var res = await api("/api/payments/orders", { method: "POST",
+    body: { credits: checkoutState.pack, method: checkoutState.method } });
+  checkoutState.orders[key] = res.order;
+  checkoutState.order = res.order;
+  currentOrder = res.order;
+  if(checkoutState.data && checkoutState.data.orders)
+    checkoutState.data.orders.unshift(res.order);
+  if(document.getElementById("paymentsBody")) loadPayments();
+  return res.order;
+}
+async function switchCheckout(pack, method){
+  if(checkoutState.busy) return;
+  if(pack === checkoutState.pack && method === checkoutState.method && checkoutState.order) return;
+  checkoutState.pack = pack;
+  checkoutState.method = method;
+  checkoutState.error = "";
+  var configured = checkoutConfigured();
+  if(!configured[method]){
+    checkoutState.order = null;
+    renderCheckout();
+    return;
+  }
+  checkoutState.busy = true;
+  renderCheckout();
+  try{
+    await ensureCheckoutOrder();
+  }catch(e){
+    checkoutState.order = null;
+    checkoutState.error = friendlyError(e);
+  }finally{
+    checkoutState.busy = false;
+    renderCheckout();
+  }
+}
+function renderCheckout(){
+  var body = document.getElementById("checkoutBody");
+  if(!body) return;
+  var configured = checkoutConfigured();
+  var pk = checkoutPackInfo(checkoutState.pack);
+  var sub = document.getElementById("checkoutSub");
+  if(sub) sub.innerHTML = "<b style=\"color:var(--text)\">" + fmt(pk.credits) + " credits — " +
+    esc(checkoutPriceLabel(pk, checkoutState.method)) + "</b> · pay here, then submit your payment details.";
+  var chips = checkoutPacks().map(function(p){
+    var active = p.credits === checkoutState.pack;
+    return '<button type="button" class="checkout-pack' + (active ? " active" : "") +
+      '" data-checkout-pack="' + p.credits + '" aria-pressed="' + active + '"' +
+      (checkoutState.busy ? " disabled" : "") + ">" +
+      "<b>" + fmt(p.credits) + " credits</b><span>" +
+      esc(checkoutPriceLabel(p, checkoutState.method)) + "</span></button>";
+  }).join("");
+  var tabs =
+    '<div class="pay-tabs checkout-tabs" role="tablist" aria-label="Payment method">' +
+    '<button type="button" role="tab" class="btn btn-ghost' + (checkoutState.method === "bank" ? " active" : "") +
+      '" data-checkout-method="bank" aria-selected="' + (checkoutState.method === "bank") + '"' +
+      (configured.bank && !checkoutState.busy ? "" : " disabled") + ">Bank transfer (₦)" +
+      (configured.bank ? "" : " — unavailable") + "</button>" +
+    '<button type="button" role="tab" class="btn btn-ghost' + (checkoutState.method === "usdt" ? " active" : "") +
+      '" data-checkout-method="usdt" aria-selected="' + (checkoutState.method === "usdt") + '"' +
+      (configured.usdt && !checkoutState.busy ? "" : " disabled") + ">USDT ($)" +
+      (configured.usdt ? "" : " — coming soon") + "</button></div>";
+  var detail;
+  if(checkoutState.busy){
+    detail = '<p class="checkout-loading"><span class="spinner"></span> Creating your payment order…</p>';
+  } else if(checkoutState.error){
+    detail = '<div class="alert error show" id="checkoutError">' + esc(checkoutState.error) + "</div>" +
+      '<button type="button" class="btn btn-primary" id="checkoutRetry">Try again</button>';
+  } else if(!configured.bank && !configured.usdt){
+    detail = '<div class="alert error show">Payments are not configured yet — please check back soon.</div>';
+  } else if(checkoutState.order){
+    detail = '<div id="checkoutOrderDetail"></div>' +
+      (checkoutState.order.status === "submitted" || checkoutState.order.status === "approved"
+        ? '<div class="checkout-done-actions">' +
+          '<button type="button" class="btn btn-primary" id="checkoutDone">Done</button>' +
+          '<a class="btn btn-ghost" href="#/console" id="checkoutConsoleLink">View in console</a></div>'
+        : '<p class="checkout-note">Closing this popup keeps your order saved in your console (' +
+          esc(checkoutState.order.reference) + ") — you can finish paying there anytime.</p>");
+  } else {
+    detail = '<p class="checkout-loading"><span class="spinner"></span> Loading payment details…</p>';
+  }
+  body.innerHTML =
+    '<div class="checkout-pack-grid" role="group" aria-label="Credit pack">' + chips + "</div>" +
+    tabs + detail;
+  body.querySelectorAll("[data-checkout-pack]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      switchCheckout(Number(btn.getAttribute("data-checkout-pack")), checkoutState.method);
+    });
+  });
+  body.querySelectorAll("[data-checkout-method]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      if(btn.disabled) return;
+      switchCheckout(checkoutState.pack, btn.getAttribute("data-checkout-method"));
+    });
+  });
+  var retry = document.getElementById("checkoutRetry");
+  if(retry) retry.addEventListener("click", function(){
+    checkoutState.error = "";
+    switchCheckout(checkoutState.pack, checkoutState.method);
+  });
+  var done = document.getElementById("checkoutDone");
+  if(done) done.addEventListener("click", closeCheckout);
+  var consoleLink = document.getElementById("checkoutConsoleLink");
+  if(consoleLink) consoleLink.addEventListener("click", closeCheckout);
+  var detailEl = document.getElementById("checkoutOrderDetail");
+  if(detailEl && checkoutState.order && !checkoutState.busy){
+    detailEl.innerHTML = orderDetailHTML(checkoutState.order, "co-");
+    bindOrderDetail(detailEl, checkoutState.order, "co-", {
+      onSubmitted: async function(order){
+        checkoutState.order = order;
+        checkoutState.orders[order.pack_credits + ":" + (order.method || "bank")] = order;
+        if(order.status === "approved"){
+          try{
+            var me = await api("/api/me");
+            if(me && me.user){ state.user = me.user; renderNav(); }
+          }catch(e){}
+        }
+        renderCheckout();
+        if(document.getElementById("paymentsBody")) loadPayments();
+        loadAdminPayments();
+      },
+      onError: function(e){
+        var msg = friendlyError(e);
+        toast(msg);
+        var box = document.getElementById("checkoutSubmitError");
+        if(!box){
+          box = document.createElement("div");
+          box.id = "checkoutSubmitError";
+          box.className = "alert error show";
+          detailEl.insertBefore(box, detailEl.firstChild);
+        }
+        box.textContent = msg;
+        box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+  }
+}
+async function openCheckout(credits, method){
+  credits = Number(credits);
+  if(!PACK_FALLBACK.some(function(pk){ return pk.credits === credits; })) credits = 100;
+  if(!state.user){
+    pendingCheckout = { credits: credits, method: method || "bank" };
+    openAuth("signup");
+    return;
+  }
+  if(needsVerification()){
+    pendingCheckout = { credits: credits, method: method || "bank" };
+    showVerifyScreen(false);
+    return;
+  }
+  checkoutState.pack = credits;
+  if(method === "bank" || method === "usdt") checkoutState.method = method;
+  checkoutState.order = null;
+  checkoutState.error = "";
+  checkoutState.busy = true;
+  document.getElementById("checkoutBackdrop").classList.add("open");
+  document.body.classList.add("modal-open");
+  renderCheckout();
+  try{
+    checkoutState.data = await api("/api/payments/orders");
+    paymentsCache = checkoutState.data;
+    var configured = checkoutConfigured();
+    if(checkoutState.method === "usdt" && !configured.usdt) checkoutState.method = "bank";
+    if(checkoutState.method === "bank" && !configured.bank && configured.usdt)
+      checkoutState.method = "usdt";
+    if(configured[checkoutState.method]) await ensureCheckoutOrder();
+  }catch(e){
+    if(e && e.code === "EMAIL_NOT_VERIFIED"){
+      closeCheckout();
+      pendingCheckout = { credits: credits, method: method || "bank" };
+      if(state.user) state.user.email_verified = false;
+      showVerifyScreen(false);
+      return;
+    }
+    if(e && e.status === 401){
+      closeCheckout();
+      pendingCheckout = { credits: credits, method: method || "bank" };
+      state.user = null; renderNav(); openAuth("login");
+      return;
+    }
+    checkoutState.error = friendlyError(e);
+  }finally{
+    checkoutState.busy = false;
+    var backdrop = document.getElementById("checkoutBackdrop");
+    if(backdrop && backdrop.classList.contains("open")) renderCheckout();
+  }
+}
+document.getElementById("checkoutClose").addEventListener("click", closeCheckout);
+document.getElementById("checkoutBackdrop").addEventListener("click", function(ev){
+  if(ev.target === this) closeCheckout();
+});
+
 var adminUsersCache = [];
 var adminUsersTotals = { total_users: 0, paid_users: 0, free_users: 0, revenue_ngn: 0, total_credits_used: 0, total_api_requests: 0, total_api_keys: 0 };
 var adminUserFilter = "all";
@@ -2737,9 +3098,13 @@ function openAuth(mode){
     setTimeout(function(){ document.getElementById("authEmail").focus(); }, 60);
   }
 }
-function closeAuth(){
+function closeAuth(clearPending){
+  if(clearPending) pendingCheckout = null;
   document.getElementById("authBackdrop").classList.remove("open");
-  document.body.classList.remove("modal-open");
+  if(!document.getElementById("checkoutBackdrop").classList.contains("open") &&
+     !document.getElementById("verifyBackdrop").classList.contains("open")){
+    document.body.classList.remove("modal-open");
+  }
 }
 function setAuthMode(mode){
   authMode = mode;
@@ -2887,9 +3252,9 @@ document.getElementById("forgotBtn").addEventListener("click", function(){
   setAuthMode(state.emailConfigured ? "reset-request" : "reset-unavailable");
 });
 document.getElementById("backToLoginBtn").addEventListener("click", function(){ setAuthMode("login"); });
-document.getElementById("authClose").addEventListener("click", closeAuth);
+document.getElementById("authClose").addEventListener("click", function(){ closeAuth(true); });
 document.getElementById("authBackdrop").addEventListener("click", function(ev){
-  if(ev.target === this) closeAuth();
+  if(ev.target === this) closeAuth(true);
 });
 document.getElementById("secretClose").addEventListener("click", function(){
   document.getElementById("secretBackdrop").classList.remove("open");
@@ -2903,7 +3268,8 @@ document.getElementById("copySecretBtn").addEventListener("click", function(){
 });
 document.addEventListener("keydown", function(ev){
   if(ev.key === "Escape"){
-    closeAuth();
+    closeAuth(true);
+    closeCheckout();
     closeProfileMenu();
     closeChangePassword();
     document.getElementById("secretBackdrop").classList.remove("open");
@@ -2961,8 +3327,15 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     if(typeof data.email_configured === "boolean") state.emailConfigured = data.email_configured;
     closeAuth(); renderNav();
     if(data.needs_verification || (state.user && state.user.email_verified === false)){
-      if(location.hash !== "#/console") location.hash = "#/console"; else render();
+      if(!pendingCheckout){
+        if(location.hash !== "#/console") location.hash = "#/console"; else render();
+      }
       showVerifyScreen(!!data.email_sent);
+    } else if(pendingCheckout){
+      render();
+      toast(authMode === "signup" ? "Account created — finish buying your credits."
+        : authMode === "reset-email" ? "Password reset. Welcome back." : "Welcome back.");
+      resumePendingCheckout();
     } else if(authMode === "signup"){
       if(location.hash === "#/console"){ render(); }
       else { location.hash = "#/console"; }
@@ -3051,8 +3424,9 @@ document.getElementById("verifyForm").addEventListener("submit", async function(
     document.getElementById("verifyCode").value = "";
     hideVerifyScreen();
     renderNav();
-    if(location.hash === "#/console"){ render(); } else { location.hash = "#/console"; }
     toast("Email verified. Welcome to DoomGPT.");
+    if(pendingCheckout){ render(); resumePendingCheckout(); }
+    else if(location.hash === "#/console"){ render(); } else { location.hash = "#/console"; }
   }catch(e){
     errBox.textContent = friendlyError(e);
     errBox.classList.add("show");
@@ -3070,7 +3444,8 @@ document.getElementById("verifyResend").addEventListener("click", async function
     var data = await api("/api/auth/resend-verification", { method: "POST", body: {} });
     if(data.already_verified){
       if(state.user) state.user.email_verified = true;
-      hideVerifyScreen(); render();
+      hideVerifyScreen(); renderNav(); render();
+      resumePendingCheckout();
       return;
     }
     infoBox.textContent = data.email_sent
@@ -3088,6 +3463,7 @@ document.getElementById("verifyResend").addEventListener("click", async function
 document.getElementById("verifyChangeEmail").addEventListener("click", async function(){
   try{ await api("/api/auth/logout", { method: "POST", body: {} }); }catch(e){}
   state.user = null;
+  resetCheckoutState();
   hideVerifyScreen();
   renderNav();
   location.hash = "#/";
@@ -3101,6 +3477,7 @@ function parseRoute(){
   return h;
 }
 function render(){
+  closeCheckout();
   state.route = parseRoute();
   state.profileOpen = false;
   renderNav();
