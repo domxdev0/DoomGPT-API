@@ -17,6 +17,13 @@
 //   env.UPSTREAM_API_KEY    — optional SECRET, sent as a Bearer token if
 //                             set; set via dashboard/wrangler secret,
 //                             never in code or wrangler.toml
+// Email verification / reset (provider-ready; ALL values are secrets set
+// in Cloudflare, never committed):
+//   env.BREVO_API_KEY       — preferred provider (Brevo transactional API)
+//   env.RESEND_API_KEY      — fallback provider (Resend API)
+//   env.EMAIL_FROM          — sender, e.g. "DoomGPT <you@example.com>"
+// If neither key is configured, signup auto-verifies (no-break rule) so
+// deploying before the key is set cannot lock anyone out.
 //
 // No imports, no dependencies, no secrets in code. Contract: ../CONTRACT.md.
 
@@ -31,6 +38,12 @@ const KEY_PREFIX = "sk-doom-";
 const RATE_LIMIT_PER_MINUTE = 20;
 const AUTH_MAX_FAILURES = 10;
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const SIGNUP_MAX_PER_IP_PER_HOUR = 5;
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+const EMAIL_CODE_TTL_MS = 15 * 60 * 1000;
+const EMAIL_CODE_MAX_ATTEMPTS = 5;
+const EMAIL_RESEND_COOLDOWN_MS = 60 * 1000;
+const EMAIL_MAX_SENDS_PER_HOUR = 5;
 const MAX_MESSAGES = 50;
 const MAX_MESSAGE_CHARS = 32000;
 const DEFAULT_MAX_TOKENS = 512;
@@ -189,6 +202,41 @@ const DUMMY_PASSWORD_HASH =
   "pbkdf2-sha256$100000$ZG9vbWdwdC1kdW1teS1zYWx0$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 // ---------------------------------------------------------------------------
+// Recovery codes (password reset without an email service): shown once at
+// signup / regeneration, only the SHA-256 hash is stored, single-use.
+// Format DOOM-XXXX-XXXX-XXXX from a 32-char unambiguous alphabet
+// (12 chars x 5 bits = 60 bits of entropy).
+// ---------------------------------------------------------------------------
+
+const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // exactly 32
+const DUMMY_RECOVERY_HASH = "0".repeat(64); // never matches; timing blunting
+
+function generateRecoveryCode() {
+  const bytes = randomBytes(12);
+  const chars = [...bytes].map((b) => RECOVERY_ALPHABET[b % 32]).join("");
+  return `DOOM-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
+}
+
+// Accept the code with or without dashes/spaces, any case. Returns the
+// canonical DOOM-XXXX-XXXX-XXXX form, or null if it can't be one.
+function normalizeRecoveryCode(input) {
+  if (typeof input !== "string") return null;
+  let compact = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (compact.startsWith("DOOM")) compact = compact.slice(4);
+  if (!/^[A-Z0-9]{12}$/.test(compact)) return null;
+  return `DOOM-${compact.slice(0, 4)}-${compact.slice(4, 8)}-${compact.slice(8, 12)}`;
+}
+
+async function recoveryCodeHash(code) {
+  return sha256Hex(code);
+}
+
+function hashEquals(a, b) {
+  const enc = new TextEncoder();
+  return timingSafeEqual(enc.encode(String(a)), enc.encode(String(b)));
+}
+
+// ---------------------------------------------------------------------------
 // Schema — auto-created on first API use, cached per DB binding (per isolate
 // in production; a WeakMap keeps separate DBs in tests from sharing state).
 // No prompt/response content is ever stored: usage_log holds counts only.
@@ -211,7 +259,10 @@ function ensureSchema(db) {
           banned_at INTEGER,
           subscription_status TEXT,
           subscription_credits INTEGER NOT NULL DEFAULT 0,
-          subscribed_at INTEGER
+          subscribed_at INTEGER,
+          recovery_code_hash TEXT,
+          canonical_email TEXT,
+          email_verified_at INTEGER
         )`),
         db.prepare(`CREATE TABLE IF NOT EXISTS sessions (
           token_hash TEXT PRIMARY KEY,
@@ -252,6 +303,30 @@ function ensureSchema(db) {
           created_at INTEGER NOT NULL
         )`),
         db.prepare(`CREATE INDEX IF NOT EXISTS idx_auth_attempts_lookup ON auth_attempts(email, ip_hash, created_at)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS signup_log (
+          id TEXT PRIMARY KEY,
+          ip_hash TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_signup_log_ip_time ON signup_log(ip_hash, created_at)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS email_codes (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id),
+          purpose TEXT NOT NULL,
+          code_hash TEXT NOT NULL,
+          expires_at INTEGER NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          last_sent_at INTEGER,
+          created_at INTEGER NOT NULL,
+          UNIQUE(user_id, purpose)
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS email_sends (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id),
+          purpose TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_sends_user ON email_sends(user_id, purpose, created_at)`),
         db.prepare(`CREATE TABLE IF NOT EXISTS payment_orders (
           id TEXT PRIMARY KEY,
           user_id TEXT NOT NULL REFERENCES users(id),
@@ -294,10 +369,15 @@ function ensureSchema(db) {
         ["subscription_status", "TEXT"],
         ["subscription_credits", "INTEGER NOT NULL DEFAULT 0"],
         ["subscribed_at", "INTEGER"],
+        ["recovery_code_hash", "TEXT"],
+        ["canonical_email", "TEXT"],
+        ["email_verified_at", "INTEGER"],
       ];
+      let emailVerifiedColNew = false;
       try {
         const { results } = await db.prepare("PRAGMA table_info(users)").all();
         const cols = new Set((results || []).map((r) => r.name));
+        emailVerifiedColNew = !cols.has("email_verified_at") && cols.size > 0;
         for (const [col, type] of userCols) {
           if (!cols.has(col)) await db.prepare(`ALTER TABLE users ADD COLUMN ${col} ${type}`).run();
         }
@@ -306,6 +386,35 @@ function ensureSchema(db) {
           try { await db.prepare(`ALTER TABLE users ADD COLUMN ${col} ${type}`).run(); } catch { /* already exists */ }
         }
       }
+      // Grandfathering: accounts that existed before email verification
+      // are verified. This runs ONLY in the migration that first adds
+      // the column — later pending (unverified) users are untouched.
+      if (emailVerifiedColNew) {
+        try {
+          await db
+            .prepare("UPDATE users SET email_verified_at = COALESCE(created_at, ?) WHERE email_verified_at IS NULL")
+            .bind(Date.now())
+            .run();
+        } catch { /* column race: another isolate migrated first */ }
+      }
+      // Backfill canonical_email for pre-existing accounts (Gmail
+      // dot/+tag dedupe), then enforce uniqueness. If legacy duplicates
+      // already exist the index creation fails and is skipped — the
+      // signup-time canonical check still blocks new duplicates.
+      try {
+        const { results } = await db
+          .prepare("SELECT id, email FROM users WHERE canonical_email IS NULL")
+          .all();
+        for (const row of results || []) {
+          await db
+            .prepare("UPDATE users SET canonical_email = ? WHERE id = ?")
+            .bind(canonicalEmail(row.email), row.id)
+            .run();
+        }
+        await db
+          .prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_canonical_email ON users(canonical_email)")
+          .run();
+      } catch { /* legacy duplicates: signup check still applies */ }
     })();
     // Don't cache a failed init — the next request should retry.
     pending.catch(() => schemaPromises.delete(db));
@@ -320,7 +429,7 @@ function ensureSchema(db) {
 
 // One error type for both surfaces; renderers map it to {error,code} on /api
 // and OpenAI-style on /v1. `code` is the machine code (lowercase on /v1
-// contract paths, e.g. stream_not_supported; console codes are uppercase).
+// contract paths, e.g. insufficient_credits; console codes are uppercase).
 class HttpError extends Error {
   constructor(status, message, code, extra) {
     super(message);
@@ -409,7 +518,7 @@ async function getSessionUser(request, db) {
   const tokenHash = await sha256Hex(token);
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.credits, u.created_at, u.banned_at, u.subscription_status, u.subscription_credits, u.subscribed_at, u.banned_at, s.expires_at
+      `SELECT u.id, u.email, u.credits, u.created_at, u.banned_at, u.subscription_status, u.subscription_credits, u.subscribed_at, u.email_verified_at, u.recovery_code_hash, u.email_verified_at, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
     )
@@ -435,6 +544,211 @@ async function requireUser(request, db) {
 function isAdminUser(user, env) {
   const adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
   return !!adminEmail && !!user && String(user.email || "").toLowerCase() === adminEmail;
+}
+
+// ---------------------------------------------------------------------------
+// Email verification + email password reset (provider-ready).
+// Secrets (Cloudflare only, never committed): BREVO_API_KEY (preferred)
+// or RESEND_API_KEY, plus EMAIL_FROM. NO-BREAK RULE: with no provider
+// key configured, signup auto-verifies exactly as before.
+// ---------------------------------------------------------------------------
+
+function emailProvider(env) {
+  if (env && String(env.BREVO_API_KEY || "").trim()) return "brevo";
+  if (env && String(env.RESEND_API_KEY || "").trim()) return "resend";
+  return null;
+}
+function emailConfigured(env) {
+  return emailProvider(env) !== null;
+}
+function isEmailVerified(user, env) {
+  if (!user) return false;
+  if (isAdminUser(user, env)) return true; // admin always verified
+  return user.email_verified_at != null;
+}
+
+async function requireVerifiedUser(request, env) {
+  const user = await requireUser(request, env.DB);
+  if (!isEmailVerified(user, env)) {
+    throw new HttpError(
+      403,
+      "Verify your email first — enter the 6-digit code we sent you.",
+      "EMAIL_NOT_VERIFIED"
+    );
+  }
+  return user;
+}
+
+function parseEmailFrom(env) {
+  const raw = String((env && env.EMAIL_FROM) || "").trim();
+  const match = /^(.*?)<([^<>]+)>$/.exec(raw);
+  if (match) return { name: match[1].trim() || "DoomGPT", email: match[2].trim() };
+  if (raw) return { name: "DoomGPT", email: raw };
+  return { name: "DoomGPT", email: "" };
+}
+
+function emailHtml({ heading, intro, code, footer }) {
+  return `<!doctype html><html><body style="margin:0;background:#000;font-family:Arial,Helvetica,sans-serif;color:#f5f5f5">
+<div style="max-width:520px;margin:0 auto;padding:40px 24px">
+<div style="font-size:22px;font-weight:800;letter-spacing:-.02em"><span style="color:#e50914">&gt;_</span> DoomGPT <span style="color:#e50914;font-size:13px;letter-spacing:.14em">API</span></div>
+<h1 style="font-size:28px;margin:32px 0 12px">${heading}</h1>
+<p style="color:#a3a3a3;font-size:16px;line-height:1.6;margin:0 0 28px">${intro}</p>
+<div style="background:#111;border:1px solid #333;border-top:3px solid #e50914;border-radius:12px;padding:28px;text-align:center">
+<div style="font-size:44px;font-weight:800;letter-spacing:.35em;color:#fff">${code}</div>
+<div style="color:#a3a3a3;font-size:13px;margin-top:10px">This code expires in 15 minutes.</div>
+</div>
+<p style="color:#737373;font-size:13px;line-height:1.6;margin:28px 0 0">${footer}</p>
+</div></body></html>`;
+}
+
+// Sends one email via Brevo (preferred) or Resend. Never throws:
+// returns { ok, provider } so callers can offer resend on failure.
+async function sendEmail(env, { to, subject, heading, intro, code, footer }) {
+  const provider = emailProvider(env);
+  if (!provider) return { ok: false, provider: null };
+  const from = parseEmailFrom(env);
+  const html = emailHtml({ heading, intro, code, footer });
+  const text = `${heading}\n\n${intro}\n\nYour code: ${code}\nIt expires in 15 minutes.\n\n${footer}`;
+  const doFetch = env && typeof env.EMAIL_FETCH === "function" ? env.EMAIL_FETCH : fetch;
+  try {
+    let res;
+    if (provider === "brevo") {
+      res = await doFetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": String(env.BREVO_API_KEY).trim(),
+          "Content-Type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify({
+          sender: { name: from.name, email: from.email },
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+      });
+    } else {
+      res = await doFetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${String(env.RESEND_API_KEY).trim()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: from.email ? `${from.name} <${from.email}>` : from.name,
+          to: [to],
+          subject,
+          html,
+          text,
+        }),
+      });
+    }
+    return { ok: !!(res && res.ok), provider };
+  } catch {
+    return { ok: false, provider };
+  }
+}
+
+function generateEmailCode() {
+  // Rejection sampling for an unbiased 000000-999999.
+  for (;;) {
+    const n = new DataView(randomBytes(4).buffer).getUint32(0);
+    if (n < 4294000000) return String(n % 1000000).padStart(6, "0");
+  }
+}
+
+async function emailCodeHash(userId, purpose, code) {
+  return sha256Hex(`${userId}:${purpose}:${code}`);
+}
+
+// Creates (or replaces) a code and emails it. Records the send only on
+// provider success, so a failed send can be retried immediately.
+async function issueEmailCode(env, user, purpose) {
+  const db = env.DB;
+  const code = generateEmailCode();
+  const now = Date.now();
+  await db
+    .prepare(
+      `INSERT INTO email_codes (id, user_id, purpose, code_hash, expires_at, attempts, last_sent_at, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, NULL, ?)
+       ON CONFLICT(user_id, purpose) DO UPDATE SET
+         code_hash = excluded.code_hash, expires_at = excluded.expires_at,
+         attempts = 0, created_at = excluded.created_at`
+    )
+    .bind(crypto.randomUUID(), user.id, purpose, await emailCodeHash(user.id, purpose, code), now + EMAIL_CODE_TTL_MS, now)
+    .run();
+  const isVerify = purpose === "verify";
+  const sent = await sendEmail(env, {
+    to: user.email,
+    subject: isVerify ? `${code} is your DoomGPT verification code` : `${code} is your DoomGPT password reset code`,
+    heading: isVerify ? "Verify your email" : "Reset your password",
+    intro: isVerify
+      ? "Enter this code to finish creating your DoomGPT API account."
+      : "Enter this code to set a new password for your DoomGPT API account.",
+    code,
+    footer: isVerify
+      ? "If you didn't create a DoomGPT account, you can ignore this email."
+      : "If you didn't ask to reset your password, you can ignore this email — your password stays the same.",
+  });
+  if (sent.ok) {
+    await db.batch([
+      db.prepare("UPDATE email_codes SET last_sent_at = ? WHERE user_id = ? AND purpose = ?").bind(now, user.id, purpose),
+      db.prepare("INSERT INTO email_sends (id, user_id, purpose, created_at) VALUES (?, ?, ?, ?)").bind(crypto.randomUUID(), user.id, purpose, now),
+      db.prepare("DELETE FROM email_sends WHERE created_at <= ?").bind(now - 60 * 60 * 1000),
+    ]);
+  }
+  return { sent: sent.ok, provider: sent.provider };
+}
+
+// Send-rate gate shared by resend + forgot-password: 1 per 60s,
+// max 5 sends per hour per user+purpose. Returns retry seconds or 0.
+async function emailSendRetryAfter(db, userId, purpose) {
+  const now = Date.now();
+  const codeRow = await db
+    .prepare("SELECT last_sent_at FROM email_codes WHERE user_id = ? AND purpose = ?")
+    .bind(userId, purpose)
+    .first();
+  if (codeRow && codeRow.last_sent_at && now - codeRow.last_sent_at < EMAIL_RESEND_COOLDOWN_MS) {
+    return Math.ceil((EMAIL_RESEND_COOLDOWN_MS - (now - codeRow.last_sent_at)) / 1000);
+  }
+  const sends = await db
+    .prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM email_sends WHERE user_id = ? AND purpose = ? AND created_at > ?")
+    .bind(userId, purpose, now - 60 * 60 * 1000)
+    .first();
+  if (sends && sends.n >= EMAIL_MAX_SENDS_PER_HOUR) {
+    return Math.max(1, Math.ceil(((sends.oldest || now) + 60 * 60 * 1000 - now) / 1000));
+  }
+  return 0;
+}
+
+// Checks a presented code. Returns "ok" | "expired" | "invalid" |
+// "too_many_attempts". Wrong guesses count toward the 5-attempt cap;
+// hitting it destroys the code so a new one must be requested.
+async function checkEmailCode(db, userId, purpose, presented) {
+  const row = await db
+    .prepare("SELECT code_hash, expires_at, attempts FROM email_codes WHERE user_id = ? AND purpose = ?")
+    .bind(userId, purpose)
+    .first();
+  const code = typeof presented === "string" ? presented.trim() : "";
+  const presentedHash = await emailCodeHash(userId, purpose, /^\d{6}$/.test(code) ? code : "------");
+  if (!row) return "invalid";
+  if (row.expires_at <= Date.now()) return "expired";
+  if (row.attempts >= EMAIL_CODE_MAX_ATTEMPTS) return "too_many_attempts";
+  if (/^\d{6}$/.test(code) && hashEquals(presentedHash, row.code_hash)) {
+    await db.prepare("DELETE FROM email_codes WHERE user_id = ? AND purpose = ?").bind(userId, purpose).run();
+    return "ok";
+  }
+  const attempts = row.attempts + 1;
+  if (attempts >= EMAIL_CODE_MAX_ATTEMPTS) {
+    await db.prepare("DELETE FROM email_codes WHERE user_id = ? AND purpose = ?").bind(userId, purpose).run();
+    return "too_many_attempts";
+  }
+  await db
+    .prepare("UPDATE email_codes SET attempts = ? WHERE user_id = ? AND purpose = ?")
+    .bind(attempts, userId, purpose)
+    .run();
+  return "invalid";
 }
 
 // API keys are for paid accounts only: an approved payment, an active
@@ -498,6 +812,189 @@ async function clearAuthFailures(db, email, ipHash) {
 }
 
 // ---------------------------------------------------------------------------
+// Anti-fake-email signup protections. Pay-first already blocks API use
+// without payment; these stop throwaway accounts being created at all:
+// disposable-domain blocklist, typo-domain suggestions, an MX/A DNS
+// check (fail-open on lookup errors), Gmail canonical dedupe, and a
+// per-IP signup rate limit.
+// ---------------------------------------------------------------------------
+
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  "mailinator.com", "tempmail.com", "temp-mail.org", "temp-mail.com",
+  "temp-mail.io", "tempmail.io", "tempmailo.com", "tempmail.plus",
+  "guerrillamail.com", "guerrillamail.net", "guerrillamail.org",
+  "guerrillamail.info", "guerrillamail.biz", "guerrillamail.de",
+  "guerrillamailblock.com", "grr.la", "sharklasers.com", "pokemail.net",
+  "10minutemail.com", "10minutemail.net", "10minutemail.org",
+  "yopmail.com", "yopmail.net", "yopmail.fr", "yopmail.gq",
+  "throwaway.email", "throwawaymail.com", "fakeinbox.com",
+  "getnada.com", "nada.email", "disposablemail.com", "maildrop.cc",
+  "trashmail.com", "trashmail.net", "trashmail.org", "trashmail.de",
+  "trash-mail.com", "trash-mail.de", "mailnesia.com", "mailcatch.com",
+  "mintemail.com", "mohmal.com", "emailondeck.com", "tempinbox.com",
+  "tmpmail.org", "tmpmail.net", "burnermail.io", "spam4.me",
+  "dispostable.com", "mailnull.com", "mytrashmail.com", "tempemail.com",
+  "tempemail.net", "temporaryemail.net", "temporaryinbox.com",
+  "inboxbear.com", "harakirimail.com", "jetable.org", "mailexpire.com",
+  "mailsac.com", "meltmail.com", "oneoffemail.com", "pookmail.com",
+  "quickinbox.com", "spambog.com", "spambox.us", "spamex.com",
+  "spamfree24.org", "spamgourmet.com", "spamhole.com", "spaml.com",
+  "tempe-mail.com", "tempmail.eu", "tempmail.it", "tempmailer.com",
+  "tempmails.com", "tmail.ws", "tmailinator.com", "trashinbox.com",
+  "trashmailer.com", "trashymail.com", "wegwerfmail.de",
+  "wegwerfmail.net", "wegwerfmail.org", "zehnminutenmail.de",
+  "zippymail.info", "mail-temp.com", "mailtemp.com", "tempmailaddress.com",
+  "fakemail.net", "fakemailgenerator.com", "emailfake.com",
+  "generator.email", "inboxkitten.com", "mailpoof.com", "minuteinbox.com",
+  "moakt.com", "mvrht.com", "mytemp.email", "owlymail.com",
+  "tempail.com", "tempinbox.xyz", "tempmail.dev", "tempmail.ninja",
+  "tempmail.space", "tempmail.website", "tempmailer.net",
+  "throwawaymail.net", "trashmail.io", "yopmail.info",
+]);
+
+const TYPO_EMAIL_DOMAINS = {
+  "gmail.co": "gmail.com",
+  "gmial.com": "gmail.com",
+  "gamil.com": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.cm": "gmail.com",
+  "gmal.com": "gmail.com",
+  "googlemail.co": "gmail.com",
+  "yahooo.com": "yahoo.com",
+  "yaho.com": "yahoo.com",
+  "yahoo.co": "yahoo.com",
+  "hotmial.com": "hotmail.com",
+  "hotmal.com": "hotmail.com",
+  "hotmail.co": "hotmail.com",
+  "outlok.com": "outlook.com",
+  "outlook.co": "outlook.com",
+  "icloud.co": "icloud.com",
+  "protonmail.co": "protonmail.com",
+};
+
+// Gmail ignores dots in the local part and everything after '+', and
+// googlemail.com is the same mailbox as gmail.com — canonicalise so one
+// Gmail inbox can't register many accounts.
+function canonicalEmail(email) {
+  const normalized = String(email || "").trim().toLowerCase();
+  const at = normalized.lastIndexOf("@");
+  if (at === -1) return normalized;
+  let local = normalized.slice(0, at);
+  let domain = normalized.slice(at + 1);
+  if (domain === "gmail.com" || domain === "googlemail.com") {
+    local = local.split("+")[0].replace(/\./g, "");
+    domain = "gmail.com";
+  }
+  return `${local}@${domain}`;
+}
+
+function emailDomain(email) {
+  const at = String(email).lastIndexOf("@");
+  return at === -1 ? "" : String(email).slice(at + 1).toLowerCase();
+}
+
+function isDisposableDomain(domain) {
+  if (DISPOSABLE_EMAIL_DOMAINS.has(domain)) return true;
+  // Subdomains of a disposable provider are disposable too.
+  const parts = domain.split(".");
+  for (let i = 1; i < parts.length - 1; i++) {
+    if (DISPOSABLE_EMAIL_DOMAINS.has(parts.slice(i).join("."))) return true;
+  }
+  return false;
+}
+
+// DNS-over-HTTPS MX check with A-record fallback. Returns true when the
+// domain can plausibly receive mail. Lookup errors fail OPEN (a DNS
+// outage must not block real signups); only a definitive "no MX and no
+// A" (or NXDOMAIN) rejects. env.EMAIL_DNS_LOOKUP may inject a lookup
+// function (domain, type) -> { Status, Answer } for tests.
+async function emailDomainCanReceiveMail(env, domain) {
+  const lookup = async (type) => {
+    if (env && typeof env.EMAIL_DNS_LOOKUP === "function") {
+      return env.EMAIL_DNS_LOOKUP(domain, type);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(
+        `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`,
+        { headers: { accept: "application/dns-json" }, signal: controller.signal }
+      );
+      if (!res.ok) throw new Error("dns lookup failed");
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const hasAnswer = (data, typeNum) =>
+    !!data && Array.isArray(data.Answer) && data.Answer.some((a) => a && a.type === typeNum);
+  try {
+    const mx = await lookup("MX");
+    if (mx && mx.Status === 3) return false; // NXDOMAIN
+    if (hasAnswer(mx, 15)) return true;
+    const a = await lookup("A");
+    if (a && a.Status === 3) return false;
+    if (hasAnswer(a, 1)) return true;
+    // Both lookups answered definitively with nothing: can't receive mail.
+    if (mx && a && mx.Status === 0 && a.Status === 0) return false;
+    return true; // anything ambiguous fails open
+  } catch {
+    return true; // fail open
+  }
+}
+
+// Throws HttpError when the signup email looks fake. Order: typo ->
+// disposable -> DNS, so the most helpful message wins.
+async function checkSignupEmail(env, email) {
+  const domain = emailDomain(email);
+  const suggestion = TYPO_EMAIL_DOMAINS[domain];
+  if (suggestion) {
+    throw new HttpError(
+      400,
+      `Did you mean ${email.slice(0, email.lastIndexOf("@") + 1)}${suggestion}? Check your email address and try again.`,
+      "INVALID_EMAIL"
+    );
+  }
+  if (isDisposableDomain(domain)) {
+    throw new HttpError(
+      400,
+      "Use a real email address — temporary/disposable emails are not allowed.",
+      "DISPOSABLE_EMAIL"
+    );
+  }
+  if (!(await emailDomainCanReceiveMail(env, domain))) {
+    throw new HttpError(
+      400,
+      "That email domain can't receive mail. Check your email address and try again.",
+      "INVALID_EMAIL_DOMAIN"
+    );
+  }
+}
+
+async function checkSignupRateLimit(db, ipHash) {
+  const since = Date.now() - SIGNUP_WINDOW_MS;
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM signup_log WHERE ip_hash = ? AND created_at > ?")
+    .bind(ipHash, since)
+    .first();
+  if (row && row.n >= SIGNUP_MAX_PER_IP_PER_HOUR) {
+    throw new HttpError(
+      429,
+      "Too many accounts created from this connection. Please wait an hour and try again.",
+      "SIGNUP_RATE_LIMITED"
+    );
+  }
+}
+
+async function recordSignup(db, ipHash) {
+  const now = Date.now();
+  await db.batch([
+    db.prepare("INSERT INTO signup_log (id, ip_hash, created_at) VALUES (?, ?, ?)").bind(crypto.randomUUID(), ipHash, now),
+    db.prepare("DELETE FROM signup_log WHERE created_at <= ?").bind(now - SIGNUP_WINDOW_MS),
+  ]);
+}
+
+// ---------------------------------------------------------------------------
 // Validation
 // ---------------------------------------------------------------------------
 
@@ -518,15 +1015,21 @@ function validateCredentials(body) {
 // contract expects console codes (playground keeps the same codes — they
 // are still {error, code} shaped).
 function validateChatBody(body) {
-  if (body.stream === true) {
-    throw new HttpError(
-      400,
-      "Streaming is not supported yet. Send stream:false or omit it.",
-      "stream_not_supported"
-    );
-  }
   if (body.stream !== undefined && typeof body.stream !== "boolean") {
     throw new HttpError(400, "stream must be a boolean.", "invalid_request");
+  }
+  const stream = body.stream === true;
+  let includeUsage = false;
+  if (body.stream_options !== undefined) {
+    if (!body.stream_options || typeof body.stream_options !== "object" || Array.isArray(body.stream_options)) {
+      throw new HttpError(400, "stream_options must be an object.", "invalid_request");
+    }
+    if (body.stream_options.include_usage !== undefined) {
+      if (typeof body.stream_options.include_usage !== "boolean") {
+        throw new HttpError(400, "stream_options.include_usage must be a boolean.", "invalid_request");
+      }
+      includeUsage = body.stream_options.include_usage;
+    }
   }
   const model = typeof body.model === "string" ? body.model.trim() : "";
   if (!model || !Object.prototype.hasOwnProperty.call(MODELS, model)) {
@@ -597,7 +1100,7 @@ function validateChatBody(body) {
     maxTokens = rawMax;
   }
 
-  return { model, messages, temperature, maxTokens, promptChars: totalChars };
+  return { model, messages, temperature, maxTokens, promptChars: totalChars, stream, includeUsage };
 }
 
 // ---------------------------------------------------------------------------
@@ -855,6 +1358,84 @@ async function runCompletion(env, { userId, keyId, chat }) {
 }
 
 // ---------------------------------------------------------------------------
+// Streaming (SSE): the upstream returns the full reply at once, so the
+// completed text is split into small pieces and emitted progressively as
+// OpenAI chat.completion.chunk events. Billing/usage already happened in
+// runCompletion before this is built — errors never start a stream.
+// ---------------------------------------------------------------------------
+
+function splitStreamPieces(content) {
+  const words = content.match(/\S+\s*|\s+/g) || [content];
+  const MAX_PIECES = 120;
+  if (words.length <= MAX_PIECES) return words;
+  const group = Math.ceil(words.length / MAX_PIECES);
+  const pieces = [];
+  for (let i = 0; i < words.length; i += group) pieces.push(words.slice(i, i + group).join(""));
+  return pieces;
+}
+
+function streamCompletionResponse(completion, { includeUsage = false, extra = null, cors = false } = {}) {
+  const content = completion.choices[0].message.content;
+  const pieces = splitStreamPieces(content);
+  // ~20ms between pieces, total added delay capped around 2s.
+  const delayMs = pieces.length > 1 ? Math.min(20, Math.floor(2000 / pieces.length)) : 0;
+  const encoder = new TextEncoder();
+  const chunk = (choices, usage) => {
+    const body = {
+      id: completion.id,
+      object: "chat.completion.chunk",
+      created: completion.created,
+      model: completion.model,
+      choices,
+    };
+    if (includeUsage) body.usage = usage;
+    return encoder.encode(`data: ${JSON.stringify(body)}\n\n`);
+  };
+  const stream = new ReadableStream({
+    async start(controller) {
+      try {
+        controller.enqueue(
+          chunk([{ index: 0, delta: { role: "assistant", content: "" }, finish_reason: null }], null)
+        );
+        for (const piece of pieces) {
+          if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+          controller.enqueue(
+            chunk([{ index: 0, delta: { content: piece }, finish_reason: null }], null)
+          );
+        }
+        controller.enqueue(chunk([{ index: 0, delta: {}, finish_reason: "stop" }], null));
+        if (includeUsage) {
+          const usageBody = {
+            id: completion.id,
+            object: "chat.completion.chunk",
+            created: completion.created,
+            model: completion.model,
+            choices: [],
+            usage: completion.usage,
+            ...(extra || {}),
+          };
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(usageBody)}\n\n`));
+        }
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+        controller.close();
+      } catch (err) {
+        controller.error(err);
+      }
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache",
+      "X-Accel-Buffering": "no",
+      "X-Content-Type-Options": "nosniff",
+      ...(cors ? CORS_HEADERS : {}),
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Console handlers (/api)
 // ---------------------------------------------------------------------------
 
@@ -863,21 +1444,44 @@ async function handleSignup(request, env) {
   const { email, password } = validateCredentials(body);
   const db = env.DB;
   const ipHash = await authIpHash(request);
-  await checkAuthRateLimit(db, email, ipHash);
+  const canonical = canonicalEmail(email);
+  await checkAuthRateLimit(db, canonical, ipHash);
+  await checkSignupRateLimit(db, ipHash);
+  await checkSignupEmail(env, email);
+  // One mailbox, one account (Gmail dots/+tags/googlemail included).
+  const existing = await db
+    .prepare("SELECT id FROM users WHERE canonical_email = ? OR email = ? LIMIT 1")
+    .bind(canonical, email)
+    .first();
+  if (existing) {
+    await recordAuthFailure(db, canonical, ipHash);
+    throw new HttpError(
+      409,
+      "An account with this email may already exist — try logging in.",
+      "EMAIL_TAKEN"
+    );
+  }
 
   const id = crypto.randomUUID();
   const { passHash, salt } = await hashPassword(password);
+  // NO-BREAK RULE: no email provider configured -> auto-verify and hand
+  // over the recovery code now, exactly as before verification existed.
+  // With a provider, the account starts unverified and the recovery
+  // code is generated + shown only after the email code checks out.
+  const needsVerification = emailConfigured(env) && !isAdminUser({ email }, env);
+  const recoveryCode = needsVerification ? null : generateRecoveryCode();
+  const recoveryHash = recoveryCode ? await recoveryCodeHash(recoveryCode) : null;
   const now = Date.now();
   try {
     await db
       .prepare(
-        "INSERT INTO users (id, email, pass_hash, salt, credits, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+        "INSERT INTO users (id, email, pass_hash, salt, credits, created_at, recovery_code_hash, canonical_email, email_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
       )
-      .bind(id, email, passHash, salt, STARTING_CREDITS, now)
+      .bind(id, email, passHash, salt, STARTING_CREDITS, now, recoveryHash, canonical, needsVerification ? null : now)
       .run();
   } catch (err) {
     if (String(err && err.message).includes("UNIQUE")) {
-      await recordAuthFailure(db, email, ipHash);
+      await recordAuthFailure(db, canonical, ipHash);
       throw new HttpError(
         409,
         "An account with this email may already exist — try logging in.",
@@ -886,12 +1490,31 @@ async function handleSignup(request, env) {
     }
     throw err;
   }
-  await clearAuthFailures(db, email, ipHash);
+  await clearAuthFailures(db, canonical, ipHash);
+  await recordSignup(db, ipHash);
   await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
   const token = await createSession(db, id);
+  let emailSent = false;
+  if (needsVerification) {
+    const issued = await issueEmailCode(env, { id, email }, "verify");
+    emailSent = issued.sent;
+  }
   return jsonResponse(
     201,
-    { user: { id, email, credits: STARTING_CREDITS, can_generate_key: isAdminUser({ email }, env) } },
+    {
+      user: {
+        id, email, credits: STARTING_CREDITS,
+        can_generate_key: isAdminUser({ email }, env),
+        has_recovery_code: !!recoveryCode,
+        email_verified: !needsVerification,
+      },
+      needs_verification: needsVerification,
+      email_sent: emailSent,
+      email_configured: emailConfigured(env),
+      // Shown exactly once; only its hash is stored. With verification
+      // pending this arrives from the verify endpoint instead.
+      ...(recoveryCode ? { recovery_code: recoveryCode } : {}),
+    },
     { "Set-Cookie": sessionCookieHeader(token) }
   );
 }
@@ -901,29 +1524,305 @@ async function handleLogin(request, env) {
   const { email, password } = validateCredentials(body);
   const db = env.DB;
   const ipHash = await authIpHash(request);
-  await checkAuthRateLimit(db, email, ipHash);
+  const canonical = canonicalEmail(email);
+  await checkAuthRateLimit(db, canonical, ipHash);
 
   const user = await db
-    .prepare("SELECT id, email, pass_hash, credits, banned_at, subscription_status FROM users WHERE email = ?")
-    .bind(email)
+    .prepare("SELECT id, email, pass_hash, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE canonical_email = ? OR email = ?")
+    .bind(canonical, email)
     .first();
 
   // Always run a PBKDF2 verify (dummy hash for unknown emails) so response
   // timing doesn't reveal whether the account exists.
   const ok = await verifyPassword(password, user ? user.pass_hash : DUMMY_PASSWORD_HASH);
   if (!user || !ok) {
-    await recordAuthFailure(db, email, ipHash);
+    await recordAuthFailure(db, canonical, ipHash);
     throw new HttpError(401, "Email or password is incorrect.", "BAD_CREDENTIALS");
   }
   if (user.banned_at != null) {
     throw new HttpError(403, "This account has been banned.", "ACCOUNT_BANNED");
   }
-  await clearAuthFailures(db, email, ipHash);
+  await clearAuthFailures(db, canonical, ipHash);
   await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(Date.now()).run();
   const token = await createSession(db, user.id);
   return jsonResponse(
     200,
-    { user: { id: user.id, email: user.email, credits: user.credits, can_generate_key: await canGenerateKey(db, user, env) } },
+    { user: { id: user.id, email: user.email, credits: user.credits, can_generate_key: await canGenerateKey(db, user, env), has_recovery_code: !!user.recovery_code_hash, email_verified: isEmailVerified(user, env) }, needs_verification: !isEmailVerified(user, env), email_configured: emailConfigured(env) },
+    { "Set-Cookie": sessionCookieHeader(token) }
+  );
+}
+
+// Password reset with the one-time recovery code (no email service, so
+// this code is the only way back in). Generic error for unknown email /
+// wrong / already-used code; failures share the login rate limit.
+async function handleResetPassword(request, env) {
+  const body = await readJsonBody(request);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const newPassword =
+    typeof body.new_password === "string" ? body.new_password
+    : typeof body.password === "string" ? body.password : "";
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    throw new HttpError(400, "New password must be between 8 and 128 characters.", "INVALID_PASSWORD");
+  }
+  const db = env.DB;
+  const ipHash = await authIpHash(request);
+  const canonical = canonicalEmail(email);
+  await checkAuthRateLimit(db, canonical, ipHash);
+
+  const generic = () =>
+    new HttpError(
+      401,
+      "That email and recovery code don't match. Check both and try again.",
+      "BAD_RECOVERY_CODE"
+    );
+  const user = email
+    ? await db
+        .prepare(
+          "SELECT id, email, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE canonical_email = ? OR email = ?"
+        )
+        .bind(canonical, email)
+        .first()
+    : null;
+  const normalized = normalizeRecoveryCode(body.recovery_code);
+  // Always hash + compare (dummy hash when there's nothing to compare)
+  // so timing doesn't reveal whether the account/code exists.
+  const presentedHash = await recoveryCodeHash(normalized || "DOOM-XXXX-XXXX-XXXX");
+  const storedHash = user && user.recovery_code_hash ? user.recovery_code_hash : DUMMY_RECOVERY_HASH;
+  const codeOk = !!normalized && !!user && !!user.recovery_code_hash && hashEquals(presentedHash, storedHash);
+  if (!codeOk || user.banned_at != null) {
+    await recordAuthFailure(db, canonical, ipHash);
+    throw generic();
+  }
+
+  const { passHash, salt } = await hashPassword(newPassword);
+  // Single-use: clear the code in the same conditional update that sets
+  // the new password, so a raced second use matches nothing.
+  const updated = await db
+    .prepare(
+      "UPDATE users SET pass_hash = ?, salt = ?, recovery_code_hash = NULL WHERE id = ? AND recovery_code_hash = ?"
+    )
+    .bind(passHash, salt, user.id, user.recovery_code_hash)
+    .run();
+  if (!updated.meta || updated.meta.changes !== 1) {
+    await recordAuthFailure(db, canonical, ipHash);
+    throw generic();
+  }
+  // Invalidate every existing session, then log the user in fresh.
+  await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
+  await clearAuthFailures(db, canonical, ipHash);
+  const token = await createSession(db, user.id);
+  return jsonResponse(
+    200,
+    {
+      ok: true,
+      user: {
+        id: user.id, email: user.email, credits: user.credits,
+        can_generate_key: await canGenerateKey(db, user, env),
+        has_recovery_code: false,
+        email_verified: isEmailVerified(user, env),
+      },
+      email_configured: emailConfigured(env),
+    },
+    { "Set-Cookie": sessionCookieHeader(token) }
+  );
+}
+
+// Generate/regenerate the recovery code from the console. Requires the
+// current password; the previous code stops working immediately.
+async function handleRegenerateRecoveryCode(request, env) {
+  const db = env.DB;
+  const sessionUser = await requireVerifiedUser(request, env);
+  const body = await readJsonBody(request);
+  const password = typeof body.password === "string" ? body.password : "";
+  const ipHash = await authIpHash(request);
+  await checkAuthRateLimit(db, sessionUser.email, ipHash);
+  const user = await db
+    .prepare("SELECT id, email, pass_hash FROM users WHERE id = ?")
+    .bind(sessionUser.id)
+    .first();
+  const ok = await verifyPassword(password, user ? user.pass_hash : DUMMY_PASSWORD_HASH);
+  if (!user || !ok) {
+    await recordAuthFailure(db, sessionUser.email, ipHash);
+    throw new HttpError(401, "Password is incorrect.", "BAD_CREDENTIALS");
+  }
+  await clearAuthFailures(db, sessionUser.email, ipHash);
+  const recoveryCode = generateRecoveryCode();
+  await db
+    .prepare("UPDATE users SET recovery_code_hash = ? WHERE id = ?")
+    .bind(await recoveryCodeHash(recoveryCode), user.id)
+    .run();
+  // Shown exactly once; only its hash is stored.
+  return jsonResponse(200, { ok: true, recovery_code: recoveryCode });
+}
+
+function publicAuthUser(user, env, canGenerate) {
+  return {
+    id: user.id,
+    email: user.email,
+    credits: user.credits,
+    can_generate_key: canGenerate,
+    has_recovery_code: !!user.recovery_code_hash,
+    email_verified: isEmailVerified(user, env),
+  };
+}
+
+// POST /api/auth/verify-email {code} — session required (issued at
+// signup/login). On success the recovery code is generated and shown
+// once, if the account doesn't have one yet.
+async function handleVerifyEmail(request, env) {
+  const db = env.DB;
+  const sessionUser = await requireUser(request, db);
+  const body = await readJsonBody(request);
+  const user = await db
+    .prepare("SELECT id, email, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE id = ?")
+    .bind(sessionUser.id)
+    .first();
+  if (!user) throw new HttpError(401, "Please log in first.", "LOGIN_REQUIRED");
+  if (isEmailVerified(user, env)) {
+    return jsonResponse(200, {
+      ok: true, already_verified: true,
+      user: publicAuthUser(user, env, await canGenerateKey(db, user, env)),
+      email_configured: emailConfigured(env),
+    });
+  }
+  // Provider removed after signup: never lock the account out.
+  if (emailConfigured(env)) {
+    const result = await checkEmailCode(db, user.id, "verify", body.code);
+    if (result === "expired") {
+      throw new HttpError(400, "That code has expired. Request a new one.", "CODE_EXPIRED");
+    }
+    if (result === "too_many_attempts") {
+      throw new HttpError(400, "Too many wrong attempts. Request a new code.", "CODE_ATTEMPTS_EXCEEDED");
+    }
+    if (result !== "ok") {
+      throw new HttpError(401, "That code is incorrect. Check the 6 digits and try again.", "INVALID_CODE");
+    }
+  }
+  const now = Date.now();
+  let recoveryCode = null;
+  if (!user.recovery_code_hash) {
+    recoveryCode = generateRecoveryCode();
+    await db
+      .prepare("UPDATE users SET email_verified_at = ?, recovery_code_hash = ? WHERE id = ?")
+      .bind(now, await recoveryCodeHash(recoveryCode), user.id)
+      .run();
+    user.recovery_code_hash = "set";
+  } else {
+    await db.prepare("UPDATE users SET email_verified_at = ? WHERE id = ?").bind(now, user.id).run();
+  }
+  user.email_verified_at = now;
+  return jsonResponse(200, {
+    ok: true,
+    user: publicAuthUser(user, env, await canGenerateKey(db, user, env)),
+    email_configured: emailConfigured(env),
+    ...(recoveryCode ? { recovery_code: recoveryCode } : {}),
+  });
+}
+
+// POST /api/auth/resend-verification — 1 per 60s, max 5/hour.
+async function handleResendVerification(request, env) {
+  const db = env.DB;
+  const sessionUser = await requireUser(request, db);
+  if (isEmailVerified(sessionUser, env)) {
+    return jsonResponse(200, { ok: true, already_verified: true });
+  }
+  if (!emailConfigured(env)) {
+    // No provider: auto-verify rather than strand the account.
+    return handleVerifyEmail(
+      new Request(request.url, { method: "POST", headers: request.headers, body: "{}" }),
+      env
+    );
+  }
+  const retryAfter = await emailSendRetryAfter(db, sessionUser.id, "verify");
+  if (retryAfter > 0) {
+    throw new HttpError(
+      429,
+      `Please wait ${retryAfter} seconds before requesting another code.`,
+      "RESEND_TOO_SOON",
+      { retry_after_seconds: retryAfter }
+    );
+  }
+  const issued = await issueEmailCode(env, sessionUser, "verify");
+  return jsonResponse(200, { ok: true, email_sent: issued.sent });
+}
+
+// POST /api/auth/forgot-password {email} — ALWAYS the same generic
+// response, whether or not the account exists (no enumeration).
+async function handleForgotPassword(request, env) {
+  const body = await readJsonBody(request);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const generic = () =>
+    jsonResponse(200, {
+      ok: true,
+      message: "If an account exists for that email, a reset code is on its way.",
+      email_configured: emailConfigured(env),
+    });
+  if (!email || !emailConfigured(env)) return generic();
+  const db = env.DB;
+  const user = await db
+    .prepare("SELECT id, email, banned_at FROM users WHERE canonical_email = ? OR email = ?")
+    .bind(canonicalEmail(email), email)
+    .first();
+  if (!user || user.banned_at != null) return generic();
+  if ((await emailSendRetryAfter(db, user.id, "reset")) > 0) return generic();
+  await issueEmailCode(env, user, "reset");
+  return generic();
+}
+
+// POST /api/auth/reset-password-email {email, code, new_password}
+async function handleResetPasswordEmail(request, env) {
+  const body = await readJsonBody(request);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const newPassword =
+    typeof body.new_password === "string" ? body.new_password
+    : typeof body.password === "string" ? body.password : "";
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    throw new HttpError(400, "New password must be between 8 and 128 characters.", "INVALID_PASSWORD");
+  }
+  const db = env.DB;
+  const ipHash = await authIpHash(request);
+  const canonical = canonicalEmail(email);
+  await checkAuthRateLimit(db, canonical, ipHash);
+  const generic = () =>
+    new HttpError(401, "That email and code don't match. Check both and try again.", "BAD_RESET_CODE");
+  const user = email
+    ? await db
+        .prepare("SELECT id, email, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE canonical_email = ? OR email = ?")
+        .bind(canonical, email)
+        .first()
+    : null;
+  if (!user || user.banned_at != null) {
+    await recordAuthFailure(db, canonical, ipHash);
+    throw generic();
+  }
+  const result = await checkEmailCode(db, user.id, "reset", body.code);
+  if (result === "expired") {
+    throw new HttpError(400, "That code has expired. Request a new one.", "CODE_EXPIRED");
+  }
+  if (result === "too_many_attempts") {
+    throw new HttpError(400, "Too many wrong attempts. Request a new code.", "CODE_ATTEMPTS_EXCEEDED");
+  }
+  if (result !== "ok") {
+    await recordAuthFailure(db, canonical, ipHash);
+    throw generic();
+  }
+  const { passHash, salt } = await hashPassword(newPassword);
+  const now = Date.now();
+  await db
+    .prepare("UPDATE users SET pass_hash = ?, salt = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?")
+    .bind(passHash, salt, now, user.id)
+    .run();
+  user.email_verified_at = user.email_verified_at ?? now;
+  await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
+  await clearAuthFailures(db, canonical, ipHash);
+  const token = await createSession(db, user.id);
+  return jsonResponse(
+    200,
+    {
+      ok: true,
+      user: publicAuthUser(user, env, await canGenerateKey(db, user, env)),
+      email_configured: emailConfigured(env),
+    },
     { "Set-Cookie": sessionCookieHeader(token) }
   );
 }
@@ -948,6 +1847,7 @@ async function handleMe(request, env) {
   const user = await getSessionUser(request, env.DB);
   const active = user && user.banned_at == null ? user : null;
   return jsonResponse(200, {
+    email_configured: emailConfigured(env),
     user: active
       ? {
           id: active.id,
@@ -955,6 +1855,8 @@ async function handleMe(request, env) {
           credits: active.credits,
           created_at: active.created_at,
           can_generate_key: await canGenerateKey(env.DB, active, env),
+          has_recovery_code: !!active.recovery_code_hash,
+          email_verified: isEmailVerified(active, env),
         }
       : null,
   });
@@ -973,7 +1875,7 @@ function publicKey(row) {
 }
 
 async function handleListKeys(request, env) {
-  const user = await requireUser(request, env.DB);
+  const user = await requireVerifiedUser(request, env);
   const { results } = await env.DB
     .prepare(
       `SELECT id, name, prefix, last4, created_at, last_used_at, revoked_at
@@ -986,7 +1888,7 @@ async function handleListKeys(request, env) {
 
 async function handleCreateKey(request, env) {
   const db = env.DB;
-  const user = await requireUser(request, db);
+  const user = await requireVerifiedUser(request, env);
   if (!(await canGenerateKey(db, user, env))) {
     throw new HttpError(403, "Buy credits before generating an API key.", "PAYMENT_REQUIRED");
   }
@@ -1035,7 +1937,7 @@ async function handleCreateKey(request, env) {
 
 async function handleRevokeKey(request, env, keyId) {
   const db = env.DB;
-  const user = await requireUser(request, db);
+  const user = await requireVerifiedUser(request, env);
   const row = await db
     .prepare("SELECT id, revoked_at FROM api_keys WHERE id = ? AND user_id = ?")
     .bind(keyId, user.id)
@@ -1053,7 +1955,7 @@ async function handleRevokeKey(request, env, keyId) {
 
 async function handleDeleteKey(request, env, keyId) {
   const db = env.DB;
-  const user = await requireUser(request, db);
+  const user = await requireVerifiedUser(request, env);
   const row = await db
     .prepare("SELECT id, revoked_at FROM api_keys WHERE id = ? AND user_id = ?")
     .bind(keyId, user.id)
@@ -1130,7 +2032,7 @@ function paymentReference() {
 
 async function handleCreatePaymentOrder(request, env) {
   const db = env.DB;
-  const user = await requireUser(request, db);
+  const user = await requireVerifiedUser(request, env);
   const body = await readJsonBody(request);
   const credits = body.credits;
   if (!Number.isInteger(credits) || !(credits in CREDIT_PACKS)) {
@@ -1169,7 +2071,7 @@ async function handleCreatePaymentOrder(request, env) {
 }
 
 async function handleListPaymentOrders(request, env) {
-  const user = await requireUser(request, env.DB);
+  const user = await requireVerifiedUser(request, env);
   const { results } = await env.DB
     .prepare("SELECT * FROM payment_orders WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 50")
     .bind(user.id)
@@ -1688,7 +2590,7 @@ async function approveOrder(db, row, now) {
 
 async function handleSubmitPaymentOrder(request, env, orderId) {
   const db = env.DB;
-  const user = await requireUser(request, db);
+  const user = await requireVerifiedUser(request, env);
   const body = await readJsonBody(request, 2_400_000);
   const senderName = cleanField(body.sender_name, "Sender name");
   const senderBank = cleanField(body.sender_bank, "Sender bank");
@@ -1851,6 +2753,7 @@ async function handleAdminListUsers(request, env) {
     api_keys_active: r.api_keys_active || 0,
     last_api_used_at: r.last_api_used_at ?? null,
     paid: (r.payments_count || 0) > 0 || r.subscription_status === "active",
+    email_verified: r.email_verified_at != null || isAdminUser({ email: r.email }, env),
   }));
   return jsonResponse(200, {
     users,
@@ -1862,7 +2765,9 @@ async function handleAdminListUsers(request, env) {
       total_credits_used: users.reduce((sum, u) => sum + u.credits_used, 0),
       total_api_requests: users.reduce((sum, u) => sum + u.api_requests, 0),
       total_api_keys: users.reduce((sum, u) => sum + u.api_keys_total, 0),
+      unverified_users: users.filter((u) => !u.email_verified).length,
     },
+    email_configured: emailConfigured(env),
   });
 }
 
@@ -1953,6 +2858,8 @@ async function handleAdminDeleteUser(request, env, userId) {
     db.prepare("DELETE FROM payment_orders WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM api_keys WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM email_codes WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM email_sends WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ]);
   return jsonResponse(200, { ok: true, deleted: true, email: row.email });
@@ -1977,7 +2884,7 @@ async function usageTotals(db, userId) {
 
 async function handleUsage(request, env) {
   const db = env.DB;
-  const user = await requireUser(request, db);
+  const user = await requireVerifiedUser(request, env);
   const totals = await usageTotals(db, user.id);
   const { results } = await db
     .prepare(
@@ -1999,7 +2906,7 @@ async function handleUsage(request, env) {
 }
 
 async function handlePlayground(request, env) {
-  const user = await requireUser(request, env.DB);
+  const user = await requireVerifiedUser(request, env);
   const body = await readJsonBody(request);
   const chat = validateChatBody(body);
   const { completion, creditsRemaining, creditsCharged } = await runCompletion(env, {
@@ -2007,6 +2914,12 @@ async function handlePlayground(request, env) {
     keyId: null,
     chat,
   });
+  if (chat.stream) {
+    return streamCompletionResponse(completion, {
+      includeUsage: true,
+      extra: { credits_remaining: creditsRemaining, credits_charged: creditsCharged },
+    });
+  }
   return jsonResponse(200, {
     ...completion,
     credits_remaining: creditsRemaining,
@@ -2021,6 +2934,7 @@ function handleHealth(env) {
     version: VERSION,
     bindings: { db: !!env.DB, ai: !!env.AI, assets: !!env.ASSETS },
     upstream: upstreamMode(env),
+    email_configured: emailConfigured(env),
   });
 }
 
@@ -2030,7 +2944,8 @@ function handleHealth(env) {
 
 // Resolves the Bearer key to { keyId, userId } or throws 401. Only the
 // SHA-256 hash of the presented secret is ever looked up.
-async function requireApiKey(request, db) {
+async function requireApiKey(request, env) {
+  const db = env.DB;
   const header = request.headers.get("authorization") || "";
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   const secret = match ? match[1].trim() : "";
@@ -2044,7 +2959,7 @@ async function requireApiKey(request, db) {
   const keyHash = await sha256Hex(secret);
   const row = await db
     .prepare(
-      `SELECT k.id, k.user_id, k.revoked_at, u.banned_at
+      `SELECT k.id, k.user_id, k.revoked_at, u.banned_at, u.email, u.email_verified_at
        FROM api_keys k JOIN users u ON u.id = k.user_id
        WHERE k.key_hash = ?`
     )
@@ -2056,11 +2971,14 @@ async function requireApiKey(request, db) {
   if (row.banned_at != null) {
     throw new HttpError(403, "This account has been banned.", "account_banned");
   }
+  if (!isEmailVerified(row, env)) {
+    throw new HttpError(403, "Verify your email before using the API.", "email_not_verified");
+  }
   return { keyId: row.id, userId: row.user_id };
 }
 
 async function handleChatCompletions(request, env) {
-  const { keyId, userId } = await requireApiKey(request, env.DB);
+  const { keyId, userId } = await requireApiKey(request, env);
   let body;
   try {
     body = await readJsonBody(request);
@@ -2072,6 +2990,9 @@ async function handleChatCompletions(request, env) {
   }
   const chat = validateChatBody(body);
   const { completion } = await runCompletion(env, { userId, keyId, chat });
+  if (chat.stream) {
+    return streamCompletionResponse(completion, { includeUsage: chat.includeUsage, cors: true });
+  }
   return jsonResponse(200, completion, CORS_HEADERS);
 }
 
@@ -2087,7 +3008,7 @@ function handleModels() {
 }
 
 async function handleV1Usage(request, env) {
-  const { userId } = await requireApiKey(request, env.DB);
+  const { userId } = await requireApiKey(request, env);
   const userRow = await env.DB
     .prepare("SELECT credits FROM users WHERE id = ?")
     .bind(userId)
@@ -2112,6 +3033,12 @@ async function handleV1Usage(request, env) {
 const API_ROUTES = [
   { method: "POST", pattern: /^\/api\/auth\/signup$/, handler: handleSignup, needsDb: true },
   { method: "POST", pattern: /^\/api\/auth\/login$/, handler: handleLogin, needsDb: true },
+  { method: "POST", pattern: /^\/api\/auth\/reset-password$/, handler: handleResetPassword, needsDb: true },
+  { method: "POST", pattern: /^\/api\/auth\/recovery-code$/, handler: handleRegenerateRecoveryCode, needsDb: true },
+  { method: "POST", pattern: /^\/api\/auth\/verify-email$/, handler: handleVerifyEmail, needsDb: true },
+  { method: "POST", pattern: /^\/api\/auth\/resend-verification$/, handler: handleResendVerification, needsDb: true },
+  { method: "POST", pattern: /^\/api\/auth\/forgot-password$/, handler: handleForgotPassword, needsDb: true },
+  { method: "POST", pattern: /^\/api\/auth\/reset-password-email$/, handler: handleResetPasswordEmail, needsDb: true },
   { method: "POST", pattern: /^\/api\/auth\/logout$/, handler: handleLogout, needsDb: false },
   { method: "GET", pattern: /^\/api\/me$/, handler: handleMe, needsDb: true },
   { method: "GET", pattern: /^\/api\/keys$/, handler: handleListKeys, needsDb: true },

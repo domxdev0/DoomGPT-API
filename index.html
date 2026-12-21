@@ -656,6 +656,30 @@ h1{font-size:clamp(44px,5.2vw,64px)}
 
 .nav-links a,.footer-grid nav a,.subnav a,.docs-side a,.logo{text-decoration:none}
 
+/* streaming toggle + recovery */
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;
+  border:1px solid var(--border2);border-radius:12px;padding:10px 14px;margin-bottom:16px;background:#0a0a0d}
+.switch-row .switch-label{color:var(--text);font-size:15px;font-weight:650}
+.switch-row .switch-sub{color:var(--muted);font-size:13px;margin-top:2px;line-height:1.45}
+.switch{position:relative;flex:none;width:56px;height:34px}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch .track{position:absolute;inset:0;border-radius:999px;background:#262626;border:1px solid var(--border2);transition:background .15s;pointer-events:none}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#a3a3a3;transition:transform .15s,background .15s}
+.switch input:checked + .track{background:var(--red-deep,#b00610)}
+.switch input:checked + .track::after{transform:translateX(22px);background:#fff}
+.switch input:focus-visible + .track{outline:2px solid var(--red);outline-offset:2px}
+.forgot-row{display:flex;justify-content:flex-end;margin:-6px 0 4px}
+.link-btn{background:none;border:none;color:var(--muted);font-size:14.5px;font-weight:620;min-height:44px;padding:8px 4px;cursor:pointer}
+.link-btn:hover{color:#fff;text-decoration:underline}
+#recoveryBackdrop .secret-box .btn{width:auto;flex:none;margin-top:0}
+.recovery-value{letter-spacing:.04em;font-size:16px;justify-content:center;text-align:center}
+.verify-code-input{text-align:center;font-family:var(--mono);font-size:28px!important;letter-spacing:.45em;font-weight:700}
+.verify-actions{display:grid;gap:10px;margin-top:14px}
+.verify-actions .btn{width:100%}
+#verifyBackdrop .auth-modal{max-width:440px}
+.stream-cursor::after{content:"▍";color:var(--red-bright);animation:blink 0.8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
 /* ---------- phone-first pass: auth sheet + full mobile experience ----------
    Grok-style black/red. Every tap target >=44px on phone, inputs 16px
    (stops iOS focus zoom), safe-area aware, no horizontal overflow. */
@@ -809,6 +833,8 @@ body.modal-open{overflow:hidden}
   .usage-chip{font-size:12.5px;padding:8px 12px}
   .secret-box{display:grid;grid-template-columns:minmax(0,1fr)}
   .secret-box .btn{width:100%}
+  #recoveryBackdrop .secret-box .btn{width:100%}
+  .switch-row{min-height:58px}
 
   /* admin */
   .admin-panel{padding:20px 16px}
@@ -838,6 +864,10 @@ body.modal-open{overflow:hidden}
     background:linear-gradient(180deg,transparent,#000 32%)}
   .auth-modal #authSubmit{min-height:58px}
   .auth-modal .fineprint{margin:16px 0 8px;text-align:left}
+  #verifyBackdrop{padding:0;align-items:stretch;justify-content:stretch;background:#000;backdrop-filter:none;-webkit-backdrop-filter:none}
+  #verifyBackdrop .auth-modal{width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;border:none;border-radius:0;
+    overflow-y:auto;display:flex;flex-direction:column;
+    padding:calc(14px + env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
   /* other modals become bottom sheets */
   .modal-backdrop{padding:0;align-items:flex-end}
   .modal{max-width:none;border-radius:18px 18px 0 0;max-height:92dvh;overflow-y:auto;
@@ -898,8 +928,15 @@ body.modal-open{overflow:hidden}
         <input class="input" id="authEmail" type="email" name="email" autocomplete="email" inputmode="email"
           autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="you@company.com" required>
       </div>
-      <div class="field">
-        <label for="authPassword">Password</label>
+      <div class="field" id="authRecoveryField" style="display:none">
+        <label for="authRecoveryCode" id="authRecoveryLabel">Recovery code</label>
+        <input class="input mono" id="authRecoveryCode" type="text" name="recovery_code" autocomplete="off"
+          autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"
+          placeholder="DOOM-XXXX-XXXX-XXXX">
+        <p class="hint" id="authRecoveryHint">The code shown once when you signed up. It works one time only.</p>
+      </div>
+      <div class="field" id="authPasswordField">
+        <label for="authPassword" id="authPasswordLabel">Password</label>
         <div class="password-wrap">
           <input class="input" id="authPassword" type="password" name="password" autocomplete="new-password"
             autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" minlength="8"
@@ -908,11 +945,21 @@ body.modal-open{overflow:hidden}
         </div>
         <p class="hint" id="authPassHint">Use at least 8 characters.</p>
       </div>
+      <div class="forgot-row" id="forgotRow" style="display:none">
+        <button type="button" class="link-btn" id="forgotBtn">Forgot password?</button>
+      </div>
+      <div class="forgot-row" id="resetChoiceRow" style="display:none;justify-content:space-between">
+        <button type="button" class="link-btn" id="emailResetBtn">Email me a reset code instead</button>
+        <button type="button" class="link-btn" id="recoveryResetBtn" style="display:none">Use recovery code instead</button>
+      </div>
+      <div class="forgot-row" id="backToLoginRow" style="display:none">
+        <button type="button" class="link-btn" id="backToLoginBtn">Back to log in</button>
+      </div>
       <div class="auth-submit-wrap">
         <button class="btn btn-primary btn-lg" type="submit" id="authSubmit">Create account</button>
       </div>
     </form>
-    <p class="fineprint">Heads up: there is no email verification or password reset yet, so double-check your email and keep your password somewhere safe.</p>
+    <p class="fineprint" id="authFineprint">No email verification yet, and no reset emails — when you sign up we show a one-time <b style="color:var(--text)">recovery code</b>. Save it: it's your only way back in if you forget your password.</p>
   </div>
 </div>
 
@@ -931,10 +978,50 @@ body.modal-open{overflow:hidden}
   </div>
 </div>
 
+<div class="modal-backdrop" id="verifyBackdrop" role="dialog" aria-modal="true" aria-labelledby="verifyTitle">
+  <div class="modal auth-modal">
+    <div class="auth-top">
+      <div class="logo"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></div>
+    </div>
+    <h2 id="verifyTitle">Verify your email</h2>
+    <p class="modal-sub">We sent a 6-digit code to <b style="color:var(--text)" id="verifyEmail"></b>. Enter it to finish setting up your account. The code expires in 15 minutes.</p>
+    <div class="alert error" id="verifyError" role="alert"></div>
+    <div class="alert info" id="verifyInfo" role="status"></div>
+    <form id="verifyForm" novalidate>
+      <div class="field">
+        <label for="verifyCode">Verification code</label>
+        <input class="input verify-code-input" id="verifyCode" type="text" name="code" autocomplete="one-time-code"
+          inputmode="numeric" pattern="[0-9]*" maxlength="6" autocapitalize="none" autocorrect="off"
+          spellcheck="false" enterkeyhint="go" placeholder="------">
+      </div>
+      <div class="verify-actions">
+        <button class="btn btn-primary btn-lg" type="submit" id="verifySubmit">Verify email</button>
+        <button class="btn btn-ghost" type="button" id="verifyResend">Resend code</button>
+        <button class="btn btn-ghost" type="button" id="verifyChangeEmail">Wrong email? Log out and sign up again</button>
+      </div>
+    </form>
+    <p class="fineprint">Check your spam folder if the code doesn't arrive in a minute.</p>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="recoveryBackdrop" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
+  <div class="modal wide">
+    <button class="modal-close" id="recoveryClose" aria-label="Close">&times;</button>
+    <h2 id="recoveryTitle">Save your recovery code</h2>
+    <p class="modal-sub">This code resets your password if you ever forget it — your backup way back in, alongside the email reset code.</p>
+    <div class="alert warn show"><b>Save it now — you won't see it again.</b> We only store a hash of this code. Keep it somewhere safe, like a password manager or a note only you can see. It works one time; after using it, generate a new one in your console.</div>
+    <div class="secret-box">
+      <div class="secret-value recovery-value" id="recoveryValue"></div>
+      <button class="btn btn-primary" id="copyRecoveryBtn" type="button">Copy</button>
+    </div>
+    <button class="btn btn-ghost" id="recoveryDoneBtn" type="button">I've saved my recovery code</button>
+  </div>
+</div>
+
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
-var state = { user: null, route: "/", codeTab: "curl", guideTab: "curl" };
+var state = { user: null, route: "/", codeTab: "curl", guideTab: "curl", emailConfigured: false };
 var app = document.getElementById("app");
 
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
@@ -977,11 +1064,16 @@ async function api(path, opts){
     var msg = (data && (data.error && data.error.message || data.error)) || ("Request failed (" + res.status + ").");
     var err = new Error(typeof msg === "string" ? msg : "Request failed (" + res.status + ").");
     err.status = res.status; err.code = data && (data.code || (data.error && data.error.code));
+    if(data && data.retry_after_seconds) err.retry_after_seconds = data.retry_after_seconds;
     throw err;
   }
   return data;
 }
 function friendlyError(e){
+  if(e && e.code && ["INVALID_CODE","BAD_RECOVERY_CODE","BAD_RESET_CODE","CODE_EXPIRED",
+      "CODE_ATTEMPTS_EXCEEDED","RESEND_TOO_SOON","SIGNUP_RATE_LIMITED","RATE_LIMITED",
+      "DISPOSABLE_EMAIL","INVALID_EMAIL_DOMAIN","EMAIL_NOT_VERIFIED"].indexOf(e.code) >= 0)
+    return e.message;
   if(e && e.status === 401) return "Your session has expired. Please log in again.";
   if(e && e.status === 402) return "You're out of credits. Buy more credits by bank transfer in your console.";
   if(e && e.status === 429) return "Rate limit reached (20 requests per minute). Wait a few seconds and try again.";
@@ -1282,7 +1374,7 @@ function guideHTML(){
     /* Step 1 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">1</div><div>' +
       '<h3>Sign up</h3>' +
-      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦7,500 for 500 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call.</p>' +
+      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦7,500 for 500 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. Then <b>save the recovery code</b> shown after verification: with the email reset code, it is your way back in if you forget your password.</p>' +
       '<div class="guide-actions">' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
@@ -1322,7 +1414,7 @@ function guideHTML(){
       '<li><code>choices[0].message.content</code> — <b>the AI reply</b>. This is the text you show your users.</li>' +
       '<li><code>usage</code> — how many tokens the request used: your prompt, the reply, and the total. Credits are charged from the total.</li>' +
       '<li><code>model</code> — which model answered. <code>finish_reason: "stop"</code> means the reply finished normally.</li>' +
-      '<li>Replies are not streamed yet: you get the full JSON at once, and it can take a few seconds. Show a loading state and use a generous timeout (30–60 seconds).</li>' +
+      '<li>Want the reply to type out word by word, like ChatGPT? Add <code>"stream": true</code> and read the Server-Sent Events as they arrive (see Streaming in the Docs). Without it you get the full JSON at once. Either way, show a loading state and use a generous timeout (30–60 seconds).</li>' +
     '</ul></div>' +
 
     /* Step 5 */
@@ -1345,7 +1437,7 @@ function guideHTML(){
       '<tr><td class="mono">401</td><td>Invalid, missing, or revoked API key.</td><td>Check the <code>Authorization: Bearer sk-doom-…</code> header, or generate a new key.</td></tr>' +
       '<tr><td class="mono">402</td><td>You are out of credits.</td><td>Top up by bank transfer in your console. Check your balance with <code>GET /v1/usage</code>.</td></tr>' +
       '<tr><td class="mono">429</td><td>Too many requests — over 20 per minute for this key.</td><td>Wait a minute, then try again. Slow down loops in your code.</td></tr>' +
-      '<tr><td class="mono">400</td><td>Bad request: wrong model name, missing messages, or <code>stream: true</code> (streaming is not supported yet).</td><td>Compare your request with the Step 3 example and read the error message.</td></tr>' +
+      '<tr><td class="mono">400</td><td>Bad request: wrong model name, missing messages, or an invalid field type.</td><td>Compare your request with the Step 3 example and read the error message.</td></tr>' +
       '<tr><td class="mono">502</td><td>The model could not answer this time. <b>You are not charged.</b></td><td>Wait a few seconds and retry the same request.</td></tr>' +
     '</tbody></table></div></div>' +
 
@@ -1458,7 +1550,8 @@ function landingHTML(){
     '<p class="kicker">FAQ</p><h2>Questions, answered plainly</h2>' +
     '<div class="faq">' +
       "<details><summary>How do credits work?</summary><p>1 credit covers 1,000 total tokens (your prompt plus the model's reply), with a minimum of 1 credit per successful request. A short chat reply usually costs 1 credit. If a request fails on our side, you are not charged, and your balance never goes negative.</p></details>" +
-      "<details><summary>Is streaming supported?</summary><p>Not yet. Sending <code>stream: true</code> returns a <code>400 stream_not_supported</code> error today. Responses come back as a single JSON completion. Streaming is on the roadmap.</p></details>" +
+      "<details><summary>Is streaming supported?</summary><p>Yes. Send <code>stream: true</code> and the reply arrives as Server-Sent Events (<code>chat.completion.chunk</code>), word by word, ending with <code>data: [DONE]</code> — the same shape as OpenAI streaming. Add <code>stream_options: { include_usage: true }</code> to get a final usage chunk. Errors still come back as normal JSON before the stream starts, and you are charged once, only on success.</p></details>" +
+      "<details><summary>What if I forget my password?</summary><p>Tap <b>Forgot password?</b> on the log-in screen. We can email you a 6-digit reset code, or you can use the <b>recovery code</b> shown once after you verified your email. Save that recovery code somewhere safe, and generate a fresh one in your console after using it (each code works once). Temporary/disposable email addresses can't sign up, and new accounts verify their email with a 6-digit code before buying credits or generating keys.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
       "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
@@ -1574,14 +1667,64 @@ async function renderConsole(){
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
       (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦7,500 for 500 credits) and pay by bank transfer before making API calls.</div>' : "") +
-      '<div id="paymentsBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
+      '<div id="paymentsBody"></div><div id="recoveryBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
     loadPayments();
+    renderRecoveryCard();
     loadAdminPayments();
   }catch(e){
     document.getElementById("consoleBody").innerHTML =
       '<div class="alert error show">' + esc(friendlyError(e)) + "</div>";
   }
+}
+
+/* recovery code card (console) */
+function renderRecoveryCard(){
+  var body = document.getElementById("recoveryBody");
+  if(!body || !state.user) return;
+  var has = state.user.has_recovery_code;
+  body.innerHTML =
+    '<div class="panel" id="recoveryPanel"><h2>Recovery code</h2>' +
+    '<p class="panel-sub">Forgot-password protection. You can reset by email code, and your recovery code is the backup way back into your account. ' +
+    (has
+      ? 'You have a code saved. Generating a new one replaces it immediately, and the old code stops working.'
+      : '<b style="color:var(--text)">You have no recovery code right now.</b> Generate one and save it, so you always have a backup way back in.') +
+    "</p>" +
+    (has ? "" : '<div class="alert warn show">No recovery code on this account — generate one below.</div>') +
+    '<div class="alert error" id="recoveryError" role="alert"></div>' +
+    '<form id="recoveryForm" novalidate><div class="form-row">' +
+      '<div class="field"><label for="recoveryPassword">Confirm your password</label>' +
+      '<input class="input" id="recoveryPassword" type="password" autocomplete="current-password" ' +
+      'autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Your current password"></div>' +
+      '<button type="submit" class="btn btn-primary" id="recoveryGenerateBtn">' +
+      (has ? "Generate a new code" : "Generate recovery code") + "</button>" +
+    "</div></form></div>";
+  document.getElementById("recoveryForm").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var btn = document.getElementById("recoveryGenerateBtn");
+    var errBox = document.getElementById("recoveryError");
+    var password = document.getElementById("recoveryPassword").value;
+    errBox.classList.remove("show");
+    if(!password){
+      errBox.textContent = "Enter your current password first.";
+      errBox.classList.add("show"); return;
+    }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Generating…';
+    try{
+      var data = await api("/api/auth/recovery-code", { method: "POST", body: { password: password } });
+      document.getElementById("recoveryPassword").value = "";
+      if(state.user) state.user.has_recovery_code = true;
+      renderRecoveryCard();
+      showRecoveryCode(data.recovery_code);
+    }catch(e){
+      errBox.textContent = e && e.status === 401 ? "Password is incorrect." : friendlyError(e);
+      errBox.classList.add("show");
+    }finally{
+      btn.disabled = false;
+      btn.textContent = state.user && state.user.has_recovery_code ? "Generate a new code" : "Generate recovery code";
+    }
+  });
 }
 
 var currentOrder = null;
@@ -1742,6 +1885,7 @@ function renderAdminUsers(totals){
   var cards = users.map(function(u){
     var isSelf = state.user && u.email.toLowerCase() === String(state.user.email || "").toLowerCase();
     var badges = (u.paid ? '<span class="status ok">Paid</span>' : '<span class="status grey">Free</span>') +
+      (u.email_verified === false ? '<span class="status err">Unverified</span>' : '<span class="status grey">Verified</span>') +
       (u.banned ? '<span class="status banned">Banned</span>' : "") +
       (u.subscription_status === "active" ? '<span class="status ok">Subscribed</span>' : "") +
       (u.subscription_status === "cancelled" ? '<span class="status warn">Cancelled</span>' : "") +
@@ -2053,7 +2197,7 @@ function renderPlayground(){
     bindGuestGate(); return;
   }
   app.innerHTML = '<div class="wrap page">' + subnavHTML("/playground") +
-    '<div class="page-head"><div><h1>Playground</h1><p class="sub">Test a prompt against the live models. Each send uses credits from your balance, just like an API call.</p></div>' +
+    '<div class="page-head"><div><h1>Playground</h1><p class="sub">Test a prompt against the live models. Each send uses credits from your balance, just like an API call. Streaming is on by default — the reply types out word by word.</p></div>' +
     '<div class="spacer"><span class="credits-pill"><span class="dot"></span><span id="pgCredits">' + fmt(state.user.credits) + "</span>&nbsp;credits</span></div></div>" +
     (state.user.credits <= 0 ? '<div class="alert info show" id="pgBuyCredits"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — <a href="#/console" style="color:var(--text);text-decoration:underline">buy a credit pack in your console</a> before sending prompts.</div>' : "") +
     '<div class="pg-grid">' +
@@ -2074,6 +2218,10 @@ function renderPlayground(){
             '<input class="input" id="pgMax" type="number" min="1" max="2048" step="1" value="512">' +
             '<p class="hint">Default 512, maximum 2,048.</p></div>' +
         "</div>" +
+        '<div class="switch-row"><div><div class="switch-label" id="pgStreamLabel">Stream response</div>' +
+        '<div class="switch-sub">Type the reply out as it arrives (stream: true)</div></div>' +
+        '<label class="switch"><input type="checkbox" id="pgStream" checked aria-labelledby="pgStreamLabel">' +
+        '<span class="track" aria-hidden="true"></span></label></div>' +
         '<button type="button" class="btn btn-primary btn-lg" id="pgSend" style="width:100%;margin-top:8px">Send</button>' +
       "</div>" +
       '<div class="panel"><h2>Response</h2><p class="panel-sub">The model\'s reply, with token usage and your remaining balance.</p>' +
@@ -2103,31 +2251,104 @@ async function sendPlayground(){
   if(systemMsg) messages.push({ role: "system", content: systemMsg });
   messages.push({ role: "user", content: userMsg });
   var maxTokens = Math.max(1, Math.min(2048, parseInt(document.getElementById("pgMax").value, 10) || 512));
+  var streamToggle = document.getElementById("pgStream");
+  var useStream = !streamToggle || streamToggle.checked;
+  var payload = {
+    model: document.getElementById("pgModel").value,
+    messages: messages,
+    temperature: Number(document.getElementById("pgTemp").value),
+    max_tokens: maxTokens
+  };
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Thinking… this can take a few seconds';
-  document.getElementById("pgReply").innerHTML = '<span class="reply-placeholder">Waiting for the model — responses can take a few seconds, hang tight…</span>';
-  try{
-    var data = await api("/api/playground", { method: "POST", body: {
-      model: document.getElementById("pgModel").value,
-      messages: messages,
-      temperature: Number(document.getElementById("pgTemp").value),
-      max_tokens: maxTokens
-    }});
-    var content = data.choices && data.choices[0] && data.choices[0].message
-      ? data.choices[0].message.content : "(empty response)";
-    document.getElementById("pgWho").textContent = "Assistant · " + (data.model || "");
-    document.getElementById("pgReply").textContent = content;
-    var usage = data.usage || {};
+  var replyEl = document.getElementById("pgReply");
+  replyEl.classList.remove("stream-cursor");
+  replyEl.innerHTML = '<span class="reply-placeholder">Waiting for the model — responses can take a few seconds, hang tight…</span>';
+  document.getElementById("pgUsage").innerHTML = "";
+  function showUsage(usage, creditsRemaining, creditsCharged){
     var chips = "";
-    if(usage.total_tokens != null) chips += '<span class="usage-chip">Tokens <b>' + fmt(usage.total_tokens) + "</b> (" + fmt(usage.prompt_tokens) + " in · " + fmt(usage.completion_tokens) + " out)</span>";
-    if(data.credits_remaining != null){
-      chips += '<span class="usage-chip">Credits remaining <b>' + fmt(data.credits_remaining) + "</b></span>";
-      updateCredits(data.credits_remaining);
+    if(usage && usage.total_tokens != null) chips += '<span class="usage-chip">Tokens <b>' + fmt(usage.total_tokens) + "</b> (" + fmt(usage.prompt_tokens) + " in · " + fmt(usage.completion_tokens) + " out)</span>";
+    if(creditsCharged != null) chips += '<span class="usage-chip">Credits charged <b>' + fmt(creditsCharged) + "</b></span>";
+    if(creditsRemaining != null){
+      chips += '<span class="usage-chip">Credits remaining <b>' + fmt(creditsRemaining) + "</b></span>";
+      updateCredits(creditsRemaining);
       var pill = document.getElementById("pgCredits");
-      if(pill) pill.textContent = fmt(data.credits_remaining);
+      if(pill) pill.textContent = fmt(creditsRemaining);
     }
     document.getElementById("pgUsage").innerHTML = chips;
+  }
+  try{
+    if(useStream && window.fetch && window.ReadableStream){
+      payload.stream = true;
+      payload.stream_options = { include_usage: true };
+      var res = await fetch("/api/playground", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(payload)
+      });
+      var contentType = res.headers.get("content-type") || "";
+      if(!res.ok || contentType.indexOf("text/event-stream") === -1){
+        var errData = null;
+        try{ errData = await res.json(); }catch(e){}
+        var err = new Error((errData && errData.error) || ("Request failed (" + res.status + ")."));
+        err.status = res.status; err.code = errData && errData.code;
+        throw err;
+      }
+      var content = "";
+      var usage = null, creditsRemaining = null, creditsCharged = null, modelName = payload.model;
+      function handleEvent(raw){
+        var line = raw.trim();
+        if(line.indexOf("data:") !== 0) return;
+        var data = line.slice(5).trim();
+        if(!data || data === "[DONE]") return;
+        var chunk;
+        try{ chunk = JSON.parse(data); }catch(e){ return; }
+        if(chunk.model) modelName = chunk.model;
+        var choice = chunk.choices && chunk.choices[0];
+        var piece = choice && choice.delta && typeof choice.delta.content === "string"
+          ? choice.delta.content : "";
+        if(piece){
+          content += piece;
+          replyEl.textContent = content;
+          replyEl.classList.add("stream-cursor");
+        }
+        if(chunk.usage) usage = chunk.usage;
+        if(chunk.credits_remaining != null) creditsRemaining = chunk.credits_remaining;
+        if(chunk.credits_charged != null) creditsCharged = chunk.credits_charged;
+      }
+      if(res.body && res.body.getReader){
+        var reader = res.body.getReader();
+        var decoder = new TextDecoder();
+        var buffer = "";
+        for(;;){
+          var read = await reader.read();
+          if(read.done) break;
+          buffer += decoder.decode(read.value, { stream: true });
+          var parts = buffer.split("\n\n");
+          buffer = parts.pop();
+          parts.forEach(handleEvent);
+        }
+        buffer += decoder.decode();
+        if(buffer.trim()) handleEvent(buffer);
+      }else{
+        /* Older browser without stream reading: parse the whole body. */
+        (await res.text()).split("\n\n").forEach(handleEvent);
+      }
+      replyEl.classList.remove("stream-cursor");
+      replyEl.textContent = content || "(empty response)";
+      document.getElementById("pgWho").textContent = "Assistant · " + modelName;
+      showUsage(usage, creditsRemaining, creditsCharged);
+    }else{
+      var data = await api("/api/playground", { method: "POST", body: payload });
+      var text = data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content : "(empty response)";
+      document.getElementById("pgWho").textContent = "Assistant · " + (data.model || "");
+      replyEl.textContent = text;
+      showUsage(data.usage || {}, data.credits_remaining, data.credits_charged);
+    }
   }catch(e){
-    document.getElementById("pgReply").innerHTML = '<span class="reply-placeholder">No reply — see the error above.</span>';
+    replyEl.classList.remove("stream-cursor");
+    replyEl.innerHTML = '<span class="reply-placeholder">No reply — see the error above.</span>';
     errBox.textContent = friendlyError(e); errBox.classList.add("show");
   }finally{
     btn.disabled = false; btn.textContent = "Send";
@@ -2178,7 +2399,8 @@ function renderDocs(){
       '<tr><td class="mono">messages</td><td class="mono">array</td><td>1–50 items of <code>{role, content}</code>; roles: system, user, assistant (required)</td></tr>' +
       '<tr><td class="mono">temperature</td><td class="mono">number</td><td>0–2, default 1. Lower is more focused.</td></tr>' +
       '<tr><td class="mono">max_tokens</td><td class="mono">integer</td><td>Default 512, maximum 2,048.</td></tr>' +
-      '<tr><td class="mono">stream</td><td class="mono">boolean</td><td>Not supported yet — <code>true</code> returns 400 <code>stream_not_supported</code>.</td></tr>' +
+      '<tr><td class="mono">stream</td><td class="mono">boolean</td><td>Default <code>false</code>. When <code>true</code>, the reply streams as Server-Sent Events (see Streaming below).</td></tr>' +
+      '<tr><td class="mono">stream_options</td><td class="mono">object</td><td>Optional. <code>{ "include_usage": true }</code> adds a final usage chunk before <code>[DONE]</code>.</td></tr>' +
       "</tbody></table></div>" +
       "<h3>Example request</h3>" +
       '<pre class="code">' + esc(JSON.stringify({
@@ -2199,6 +2421,43 @@ function renderDocs(){
         choices: [{ index: 0, message: { role: "assistant", content: "Deploy at dawn breaks—\ntests all green, the build takes flight,\nusers smile at last." }, finish_reason: "stop" }],
         usage: { prompt_tokens: 24, completion_tokens: 21, total_tokens: 45 }
       }, null, 2)) + "</pre>" +
+
+      '<h3>Streaming</h3>' +
+      "<p>Send <code>stream: true</code> and the response is <code>text/event-stream</code>: a first chunk with <code>delta.role</code>, then content chunks (<code>choices[0].delta.content</code>) you append as they arrive, a final chunk with <code>finish_reason: \"stop\"</code>, and <code>data: [DONE]</code>. This is the OpenAI streaming shape, so OpenAI client libraries work by pointing them at this base URL. Errors (401/402/429/502) still return normal JSON before any stream starts, and credits are charged once, only on success.</p>" +
+      '<pre class="code">' + esc(
+'curl -N ' + base + '/v1/chat/completions \\\n' +
+'  -H "Authorization: Bearer <redacted>" \\\n' +
+'  -H "Content-Type: application/json" \\\n' +
+'  -d \'{"model":"doomgpt-1","stream":true,"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"Hello!"}]}\'') + "</pre>" +
+      '<pre class="code">' + esc(
+'const res = await fetch("' + base + '/v1/chat/completions", {\n' +
+'  method: "POST",\n' +
+'  headers: {\n' +
+'    "Authorization": "Bearer " + process.env.DOOMGPT_API_KEY,\n' +
+'    "Content-Type": "application/json"\n' +
+'  },\n' +
+'  body: JSON.stringify({\n' +
+'    model: "doomgpt-1",\n' +
+'    stream: true,\n' +
+'    messages: [{ role: "user", content: "Hello!" }]\n' +
+'  })\n' +
+'});\n' +
+'const reader = res.body.getReader();\n' +
+'const decoder = new TextDecoder();\n' +
+'let buffer = "";\n' +
+'for (;;) {\n' +
+'  const { done, value } = await reader.read();\n' +
+'  if (done) break;\n' +
+'  buffer += decoder.decode(value, { stream: true });\n' +
+'  const parts = buffer.split("\\n\\n");\n' +
+'  buffer = parts.pop();\n' +
+'  for (const part of parts) {\n' +
+'    const data = part.replace(/^data: /, "").trim();\n' +
+'    if (!data || data === "[DONE]") continue;\n' +
+'    const chunk = JSON.parse(data);\n' +
+'    process.stdout.write(chunk.choices[0]?.delta?.content || "");\n' +
+'  }\n' +
+'}') + "</pre>" +
 
       '<h2 id="doc-models">List models</h2>' +
       '<div class="endpoint"><span class="method get">GET</span><span>/v1/models</span></div>' +
@@ -2222,7 +2481,6 @@ function renderDocs(){
       "<p>Errors use the OpenAI-style envelope: <code>{\"error\": {\"message\", \"type\", \"code\"}}</code>.</p>" +
       '<div class="table-scroll"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th></tr></thead><tbody>' +
       "<tr><td class=\"mono\">400</td><td class=\"mono\">invalid_request</td><td>Validation failed — check model, messages, temperature, and max_tokens.</td></tr>" +
-      "<tr><td class=\"mono\">400</td><td class=\"mono\">stream_not_supported</td><td>Streaming isn't available yet; omit <code>stream</code> or set it to false.</td></tr>" +
       "<tr><td class=\"mono\">401</td><td class=\"mono\">invalid_api_key</td><td>Missing, unknown, or revoked key.</td></tr>" +
       "<tr><td class=\"mono\">402</td><td class=\"mono\">insufficient_credits</td><td>Your balance is 0. Top up by bank transfer in your console.</td></tr>" +
       "<tr><td class=\"mono\">429</td><td class=\"mono\">rate_limit_exceeded</td><td>Over 20 requests/minute for this key. Back off and retry.</td></tr>" +
@@ -2273,23 +2531,71 @@ function closeAuth(){
 function setAuthMode(mode){
   authMode = mode;
   var signup = mode === "signup";
+  var reset = mode === "reset";               // recovery-code reset
+  var resetRequest = mode === "reset-request"; // email me a code
+  var resetEmail = mode === "reset-email";     // email code + new password
+  var anyReset = reset || resetRequest || resetEmail;
   document.getElementById("tabSignup").classList.toggle("active", signup);
   document.getElementById("tabLogin").classList.toggle("active", !signup);
   document.getElementById("tabSignup").setAttribute("aria-selected", signup ? "true" : "false");
   document.getElementById("tabLogin").setAttribute("aria-selected", signup ? "false" : "true");
-  document.getElementById("authTitle").textContent = signup ? "Create your account" : "Welcome back";
+  document.getElementById("authTitle").textContent =
+    signup ? "Create your account" : anyReset ? "Reset your password" : "Welcome back";
   document.getElementById("authSub").innerHTML = signup
     ? 'Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.'
-    : "Log in to your console, keys, and playground.";
-  document.getElementById("authSubmit").textContent = signup ? "Create account" : "Log in";
+    : reset
+      ? "Enter your email, your one-time recovery code, and a new password."
+      : resetRequest
+        ? "Enter your email and we will send you a 6-digit reset code."
+        : resetEmail
+          ? "Enter the 6-digit code from your email and choose a new password."
+          : "Log in to your console, keys, and playground.";
+  document.getElementById("authSubmit").textContent =
+    signup ? "Create account" : resetRequest ? "Email me a reset code"
+    : anyReset ? "Reset password" : "Log in";
+  document.getElementById("authRecoveryField").style.display = reset || resetEmail ? "" : "none";
+  document.getElementById("authPasswordField").style.display = resetRequest ? "none" : "";
+  document.getElementById("forgotRow").style.display = mode === "login" ? "" : "none";
+  document.getElementById("backToLoginRow").style.display = anyReset ? "" : "none";
+  document.getElementById("resetChoiceRow").style.display =
+    anyReset && state.emailConfigured ? "" : "none";
+  document.getElementById("emailResetBtn").style.display = reset ? "" : "none";
+  document.getElementById("recoveryResetBtn").style.display = resetRequest || resetEmail ? "" : "none";
+  document.getElementById("authRecoveryLabel").textContent =
+    resetEmail ? "Email reset code" : "Recovery code";
+  var codeInput = document.getElementById("authRecoveryCode");
+  codeInput.placeholder = resetEmail ? "123456" : "DOOM-XXXX-XXXX-XXXX";
+  codeInput.setAttribute("inputmode", resetEmail ? "numeric" : "text");
+  if(resetEmail) codeInput.setAttribute("maxlength", "6"); else codeInput.removeAttribute("maxlength");
+  document.getElementById("authRecoveryHint").textContent = resetEmail
+    ? "The 6-digit code from your email. It expires in 15 minutes."
+    : "The code shown once when you signed up. It works one time only.";
+  document.getElementById("authPasswordLabel").textContent = anyReset ? "New password" : "Password";
   var pass = document.getElementById("authPassword");
-  pass.setAttribute("autocomplete", signup ? "new-password" : "current-password");
-  pass.placeholder = signup ? "At least 8 characters" : "Your password";
+  pass.setAttribute("autocomplete", signup || anyReset ? "new-password" : "current-password");
+  pass.placeholder = signup || anyReset ? "At least 8 characters" : "Your password";
   pass.removeAttribute("aria-invalid");
   document.getElementById("authEmail").removeAttribute("aria-invalid");
-  document.getElementById("authPassHint").textContent = signup ? "Use at least 8 characters." : "";
-  document.getElementById("authPassHint").style.display = signup ? "" : "none";
+  codeInput.removeAttribute("aria-invalid");
+  document.getElementById("authPassHint").textContent =
+    signup ? "Use at least 8 characters. You'll verify your email and get a recovery code to save next."
+    : anyReset ? "Use at least 8 characters. Your old password stops working right away." : "";
+  document.getElementById("authPassHint").style.display = signup || anyReset ? "" : "none";
+  document.getElementById("authFineprint").innerHTML = reset
+    ? "Lost your recovery code too? Use the email reset code option above if available."
+    : signup
+      ? 'Use a real email address — temporary emails are blocked. We email you a 6-digit verification code, then show a one-time <b style="color:var(--text)">recovery code</b> to save.'
+      : 'Forgot your password? Use <b style="color:var(--text)">Forgot password?</b> above — reset by email code or recovery code.';
   document.getElementById("authError").classList.remove("show");
+}
+function showRecoveryCode(code){
+  document.getElementById("recoveryValue").textContent = code;
+  document.getElementById("recoveryBackdrop").classList.add("open");
+  document.body.classList.add("modal-open");
+}
+function closeRecoveryCode(){
+  document.getElementById("recoveryBackdrop").classList.remove("open");
+  document.body.classList.remove("modal-open");
 }
 document.getElementById("authPassToggle").addEventListener("click", function(){
   var pass = document.getElementById("authPassword");
@@ -2302,6 +2608,20 @@ document.getElementById("authPassToggle").addEventListener("click", function(){
 });
 document.getElementById("tabSignup").addEventListener("click", function(){ setAuthMode("signup"); });
 document.getElementById("tabLogin").addEventListener("click", function(){ setAuthMode("login"); });
+document.getElementById("forgotBtn").addEventListener("click", function(){
+  setAuthMode(state.emailConfigured ? "reset-request" : "reset");
+});
+document.getElementById("emailResetBtn").addEventListener("click", function(){ setAuthMode("reset-request"); });
+document.getElementById("recoveryResetBtn").addEventListener("click", function(){ setAuthMode("reset"); });
+document.getElementById("backToLoginBtn").addEventListener("click", function(){ setAuthMode("login"); });
+document.getElementById("recoveryClose").addEventListener("click", closeRecoveryCode);
+document.getElementById("recoveryDoneBtn").addEventListener("click", function(){
+  closeRecoveryCode();
+  toast("Recovery code saved. Keep it somewhere safe.");
+});
+document.getElementById("copyRecoveryBtn").addEventListener("click", function(){
+  copyText(document.getElementById("recoveryValue").textContent, "Recovery code copied");
+});
 document.getElementById("authClose").addEventListener("click", closeAuth);
 document.getElementById("authBackdrop").addEventListener("click", function(ev){
   if(ev.target === this) closeAuth();
@@ -2319,6 +2639,7 @@ document.getElementById("copySecretBtn").addEventListener("click", function(){
 document.addEventListener("keydown", function(ev){
   if(ev.key === "Escape"){
     closeAuth();
+    closeRecoveryCode();
     document.getElementById("secretBackdrop").classList.remove("open");
   }
 });
@@ -2331,7 +2652,7 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
   errBox.classList.remove("show");
   function fail(msg, fieldId){
     errBox.textContent = msg; errBox.classList.add("show");
-    ["authEmail","authPassword"].forEach(function(id){
+    ["authEmail","authPassword","authRecoveryCode"].forEach(function(id){
       var el = document.getElementById(id);
       if(id === fieldId) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
     });
@@ -2340,21 +2661,50 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     if(fieldId) document.getElementById(fieldId).focus({ preventScroll: true });
   }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email address.", "authEmail");
-  if(authMode === "signup" && password.length < 8) return fail("Password must be at least 8 characters.", "authPassword");
-  if(!password) return fail("Enter your password.", "authPassword");
+  var recoveryCode = document.getElementById("authRecoveryCode").value.trim();
+  if(authMode === "reset" && !recoveryCode) return fail("Enter your recovery code — it looks like DOOM-XXXX-XXXX-XXXX.", "authRecoveryCode");
+  if(authMode === "reset-email" && !/^\d{6}$/.test(recoveryCode)) return fail("Enter the 6-digit code from your email.", "authRecoveryCode");
+  if(authMode !== "reset-request" && (authMode === "signup" || authMode === "reset" || authMode === "reset-email") && password.length < 8) return fail("Password must be at least 8 characters.", "authPassword");
+  if(authMode !== "reset-request" && !password) return fail("Enter your password.", "authPassword");
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> ' + (authMode === "signup" ? "Creating account…" : "Logging in…");
+  btn.innerHTML = '<span class="spinner"></span> ' +
+    (authMode === "signup" ? "Creating account…"
+     : authMode === "reset-request" ? "Sending code…"
+     : authMode === "reset" || authMode === "reset-email" ? "Resetting password…" : "Logging in…");
   try{
-    var data = await api("/api/auth/" + authMode, { method: "POST", body: { email: email, password: password } });
+    if(authMode === "reset-request"){
+      await api("/api/auth/forgot-password", { method: "POST", body: { email: email } });
+      setAuthMode("reset-email");
+      errBox.textContent = "If an account exists for that email, a 6-digit reset code is on its way. Enter it below with your new password.";
+      errBox.classList.add("show");
+      return;
+    }
+    var data = authMode === "reset"
+      ? await api("/api/auth/reset-password", { method: "POST", body: { email: email, recovery_code: recoveryCode, new_password: password } })
+      : authMode === "reset-email"
+        ? await api("/api/auth/reset-password-email", { method: "POST", body: { email: email, code: recoveryCode, new_password: password } })
+        : await api("/api/auth/" + authMode, { method: "POST", body: { email: email, password: password } });
     state.user = data.user;
     var pw = document.getElementById("authPassword");
     pw.value = ""; pw.type = "password";
     var pwToggle = document.getElementById("authPassToggle");
     pwToggle.textContent = "Show"; pwToggle.setAttribute("aria-pressed", "false");
     pwToggle.setAttribute("aria-label", "Show password");
+    document.getElementById("authRecoveryCode").value = "";
+    if(typeof data.email_configured === "boolean") state.emailConfigured = data.email_configured;
     closeAuth(); renderNav();
-    if(authMode === "signup"){
-      toast("Account created — buy credits to start.");
+    if(data.needs_verification || (state.user && state.user.email_verified === false)){
+      if(location.hash !== "#/console") location.hash = "#/console"; else render();
+      showVerifyScreen(!!data.email_sent);
+    } else if(authMode === "signup"){
+      if(location.hash === "#/console"){ render(); }
+      else { location.hash = "#/console"; }
+      if(data.recovery_code) showRecoveryCode(data.recovery_code);
+      else toast("Account created — buy credits to start.");
+    } else if(authMode === "reset" || authMode === "reset-email"){
+      toast(authMode === "reset"
+        ? "Password reset. Generate a new recovery code in your console."
+        : "Password reset. Welcome back.");
       if(location.hash === "#/console"){ render(); }
       else { location.hash = "#/console"; }
     } else {
@@ -2363,12 +2713,124 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
       else location.hash = "#/console";
     }
   }catch(e){
-    fail(e && e.status === 401 ? "Invalid email or password. Check both and try again." : friendlyError(e),
-         e && e.status === 401 ? "authPassword" : null);
+    fail(e && e.status === 401
+           ? (authMode === "reset"
+               ? "That email and recovery code don't match. Check both and try again."
+               : authMode === "reset-email"
+                 ? "That email and code don't match. Check both and try again."
+                 : "Invalid email or password. Check both and try again.")
+           : friendlyError(e),
+         e && e.status === 401 ? (authMode === "reset" || authMode === "reset-email" ? "authRecoveryCode" : "authPassword") : null);
   }finally{
     btn.disabled = false;
-    btn.textContent = authMode === "signup" ? "Create account" : "Log in";
+    btn.textContent = authMode === "signup" ? "Create account"
+      : authMode === "reset-request" ? "Email me a reset code"
+      : authMode === "reset" || authMode === "reset-email" ? "Reset password" : "Log in";
   }
+});
+
+/* ---------------- email verification screen ----------------
+   Shown only when the server says email_verified === false. Existing
+   (grandfathered) accounts report true and never see this. */
+var verifyCooldownTimer = null;
+function needsVerification(){
+  return !!(state.user && state.user.email_verified === false);
+}
+function showVerifyScreen(codeJustSent){
+  if(!needsVerification()) return;
+  document.getElementById("verifyEmail").textContent = state.user.email;
+  document.getElementById("verifyBackdrop").classList.add("open");
+  document.body.classList.add("modal-open");
+  if(codeJustSent) startVerifyCooldown(60);
+}
+function hideVerifyScreen(){
+  document.getElementById("verifyBackdrop").classList.remove("open");
+  if(!document.getElementById("recoveryBackdrop").classList.contains("open")){
+    document.body.classList.remove("modal-open");
+  }
+}
+function startVerifyCooldown(seconds){
+  var btn = document.getElementById("verifyResend");
+  var left = seconds;
+  clearInterval(verifyCooldownTimer);
+  function tick(){
+    if(left <= 0){
+      clearInterval(verifyCooldownTimer);
+      btn.disabled = false;
+      btn.textContent = "Resend code";
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Resend code (" + left + "s)";
+    left -= 1;
+  }
+  tick();
+  verifyCooldownTimer = setInterval(tick, 1000);
+}
+document.getElementById("verifyForm").addEventListener("submit", async function(ev){
+  ev.preventDefault();
+  var code = document.getElementById("verifyCode").value.trim();
+  var errBox = document.getElementById("verifyError");
+  var infoBox = document.getElementById("verifyInfo");
+  var btn = document.getElementById("verifySubmit");
+  errBox.classList.remove("show"); infoBox.classList.remove("show");
+  if(!/^\d{6}$/.test(code)){
+    errBox.textContent = "Enter the 6-digit code from your email.";
+    errBox.classList.add("show");
+    document.getElementById("verifyCode").focus();
+    return;
+  }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Verifying…';
+  try{
+    var data = await api("/api/auth/verify-email", { method: "POST", body: { code: code } });
+    state.user = data.user;
+    if(typeof data.email_configured === "boolean") state.emailConfigured = data.email_configured;
+    document.getElementById("verifyCode").value = "";
+    hideVerifyScreen();
+    renderNav();
+    if(location.hash === "#/console"){ render(); } else { location.hash = "#/console"; }
+    if(data.recovery_code) showRecoveryCode(data.recovery_code);
+    else toast("Email verified. Welcome to DoomGPT.");
+  }catch(e){
+    errBox.textContent = friendlyError(e);
+    errBox.classList.add("show");
+  }finally{
+    btn.disabled = false;
+    btn.textContent = "Verify email";
+  }
+});
+document.getElementById("verifyResend").addEventListener("click", async function(){
+  var errBox = document.getElementById("verifyError");
+  var infoBox = document.getElementById("verifyInfo");
+  errBox.classList.remove("show"); infoBox.classList.remove("show");
+  this.disabled = true;
+  try{
+    var data = await api("/api/auth/resend-verification", { method: "POST", body: {} });
+    if(data.already_verified){
+      if(state.user) state.user.email_verified = true;
+      hideVerifyScreen(); render();
+      return;
+    }
+    infoBox.textContent = data.email_sent
+      ? "New code sent. Check your inbox (and spam folder)."
+      : "We couldn't send the email just now. Wait a moment and try resending.";
+    infoBox.classList.add("show");
+    startVerifyCooldown(60);
+  }catch(e){
+    errBox.textContent = friendlyError(e);
+    errBox.classList.add("show");
+    var retry = e && e.retry_after_seconds;
+    startVerifyCooldown(retry && retry > 0 ? retry : 60);
+  }
+});
+document.getElementById("verifyChangeEmail").addEventListener("click", async function(){
+  try{ await api("/api/auth/logout", { method: "POST", body: {} }); }catch(e){}
+  state.user = null;
+  hideVerifyScreen();
+  renderNav();
+  location.hash = "#/";
+  openAuth("signup");
 });
 
 /* ---------------- router ---------------- */
@@ -2380,6 +2842,7 @@ function parseRoute(){
 function render(){
   state.route = parseRoute();
   renderNav();
+  if(needsVerification()) showVerifyScreen(false); else hideVerifyScreen();
   window.scrollTo(0, 0);
   if(state.route === "/" || state.route === "/pricing" || state.route === "/models" || state.route === "/faq" || state.route === "/how-to-use" || state.route === "/app"){
     app.innerHTML = landingHTML();
@@ -2404,6 +2867,7 @@ if("serviceWorker" in navigator){ window.addEventListener("load", function(){ na
   try{
     var me = await api("/api/me");
     state.user = me && me.user ? me.user : null;
+    if(me && typeof me.email_configured === "boolean") state.emailConfigured = me.email_configured;
   }catch(e){ state.user = null; }
   render();
 })();

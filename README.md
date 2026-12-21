@@ -15,15 +15,25 @@ sign-up. Text-based AI only — no image or voice endpoints.
 - **Auth** — email/password signup & login (PBKDF2-HMAC-SHA256, 100k
   iterations, per-user salt; session cookie HttpOnly/Secure/SameSite=Lax,
   only the token hash stored; generic errors; auth rate limiting; CSRF
-  origin checks). No email verification or password reset yet.
+  origin checks). Anti-fake-email signup: disposable-domain blocklist,
+  typo-domain suggestions, MX/A DNS check (fail-open), Gmail canonical
+  dedupe, 5 signups/IP/hour. Email verification (6-digit code, 15-min
+  expiry, 5 attempts, resend 1/60s max 5/hour) when a provider is
+  configured — existing accounts are grandfathered verified, and with
+  no provider configured signup auto-verifies (no-break rule).
+  Password reset by email code or one-time recovery code
+  (`DOOM-XXXX-XXXX-XXXX`, shown once, hash-only storage).
 - **Developer console** — credits balance, usage totals, recent request
   log (no prompt content stored), API key management (generate with
   one-time secret display, only SHA-256 hash stored, revoke, last-used),
   and a playground.
 - **Public API** (Bearer `sk-doom-…`, CORS enabled, OpenAI-style errors):
   - `POST /v1/chat/completions` — `{model, messages, temperature?,
-    max_tokens?}` → OpenAI-shaped completion + `usage`. Non-streaming;
-    `stream:true` returns 400 `stream_not_supported`.
+    max_tokens?, stream?, stream_options?}` → OpenAI-shaped completion
+    + `usage`. `stream:true` returns OpenAI-style SSE
+    `chat.completion.chunk` events ending in `data: [DONE]`
+    (`stream_options.include_usage` adds a final usage chunk); errors
+    stay JSON and credits charge once, only on success.
   - `GET /v1/models` — `doomgpt-1`, `doomgpt-1-mini`.
   - `GET /v1/usage` — credits remaining + totals for the key's account.
 - **Credits** — new accounts start at 0 credits (pay as you enter — buy a pack before first API call); 1 credit = 1,000 total tokens,
@@ -51,6 +61,12 @@ credits remain the gate.
   no persona filtering — the owner manages the upstream prompt).
   60s timeout; failure → 502 with no credit charge. Token usage is
   estimated from text length (upstream returns none).
+- `BREVO_API_KEY` (preferred) or `RESEND_API_KEY` — optional **secrets**
+  enabling email verification + email password reset, with
+  `EMAIL_FROM` (e.g. `DoomGPT <you@example.com>`) as the sender. Set via
+  Cloudflare Pages secrets, never in code/`wrangler.toml`. Until one is
+  set, signup auto-verifies and `/api/health` reports
+  `email_configured:false`.
 - `UPSTREAM_API_KEY` — optional **secret** (Cloudflare dashboard or
   `wrangler pages secret put UPSTREAM_API_KEY`); sent as Bearer auth when
   set. **Important:** the upstream is currently unauthenticated and
