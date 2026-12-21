@@ -41,8 +41,10 @@ sign-up. Text-based AI only — no image or voice endpoints.
   minimum 1 credit per successful request; charged only on success
   (upstream failure/timeout = no charge); balance never negative;
   402 when out of credits. Paid pricing: $0.01/credit
-  ($10 per 1,000 credits / 1M tokens) — **checkout coming soon**, nothing
-  charges yet.
+  ($10 per 1,000 credits / 1M tokens). Credit packs (bank transfer):
+  10 credits ₦150 · 50 credits ₦750 · 100 credits ₦1,500 ·
+  500 credits ₦7,500 · 1,000 credits ₦15,000 · 5,000 credits ₦75,000
+  (₦15/credit at NGN_PER_USD=1500).
 - **Limits** — 20 requests/minute per API key; max 50 messages; max
   32,000 message chars; `max_tokens` default 512, max 2,048;
   temperature 0–2 (accepted/validated; effect depends on the upstream

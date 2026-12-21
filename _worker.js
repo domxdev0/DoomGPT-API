@@ -1871,7 +1871,7 @@ async function handleDeleteKey(request, env, keyId) {
 // Bank-transfer payments (manual confirmation by admin)
 // ---------------------------------------------------------------------------
 
-const CREDIT_PACKS = { 500: 500, 1000: 1000, 5000: 5000 }; // credits -> USD cents
+const CREDIT_PACKS = { 10: 10, 50: 50, 100: 100, 500: 500, 1000: 1000, 5000: 5000 }; // credits -> USD cents ($0.01/credit)
 
 function bankDetails(env) {
   const bank = {
@@ -1933,7 +1933,7 @@ async function handleCreatePaymentOrder(request, env) {
   const body = await readJsonBody(request);
   const credits = body.credits;
   if (!Number.isInteger(credits) || !(credits in CREDIT_PACKS)) {
-    throw new HttpError(400, "Choose a credit pack: 500, 1000, or 5000 credits.", "INVALID_PACK");
+    throw new HttpError(400, "Choose a credit pack: 10, 50, 100, 500, 1000, or 5000 credits.", "INVALID_PACK");
   }
   if (!bankDetails(env)) {
     throw new HttpError(

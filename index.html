@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>DoomGPT API — The AI API that teaches cybersecurity</title>
-<meta name="description" content="DoomGPT API is an AI API that teaches cybersecurity. Learn how attacks and defenses work, build security tools, and call doomgpt-1 from your app with one OpenAI-compatible endpoint. Buy credits to start — packs from ₦7,500.">
+<meta name="description" content="DoomGPT API is an AI API that teaches cybersecurity. Learn how attacks and defenses work, build security tools, and call doomgpt-1 from your app with one OpenAI-compatible endpoint. Buy credits to start — packs from ₦150.">
 <link rel="canonical" href="https://api.doomgpt.prod.page/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://api.doomgpt.prod.page/">
 <meta property="og:site_name" content="DoomGPT API">
 <meta property="og:title" content="DoomGPT API — The AI API that teaches cybersecurity">
-<meta property="og:description" content="One API key. OpenAI-compatible chat completions, simple pay-as-you-go credit pricing, packs from ₦7,500.">
+<meta property="og:description" content="One API key. OpenAI-compatible chat completions, simple pay-as-you-go credit pricing, packs from ₦150.">
 <meta property="og:image" content="https://api.doomgpt.prod.page/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="DoomGPT API — The AI API that teaches cybersecurity">
-<meta name="twitter:description" content="One API key. OpenAI-compatible chat completions, simple pay-as-you-go credit pricing, packs from ₦7,500.">
+<meta name="twitter:description" content="One API key. OpenAI-compatible chat completions, simple pay-as-you-go credit pricing, packs from ₦150.">
 <meta name="twitter:image" content="https://api.doomgpt.prod.page/og.png">
 <meta name="theme-color" content="#050505">
 <link rel="icon" type="image/png" href="/favicon.png">
@@ -856,6 +856,8 @@ body.modal-open{overflow:hidden}
   th,td{padding:13px 14px}
   td .btn{min-height:44px}
   #paymentsBody [data-pack]{width:100%;justify-content:center;margin-bottom:2px}
+  .pack-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px}
+  .pack-grid [data-pack]{min-height:52px;white-space:normal;text-align:center}
   #paymentsBody .panel>div[style]{display:grid!important;grid-template-columns:minmax(0,1fr)}
   .empty{padding:40px 20px}
   .empty .btn{width:100%}
@@ -949,7 +951,7 @@ body.modal-open{overflow:hidden}
       <button class="modal-close" id="authClose" aria-label="Close">&times;</button>
     </div>
     <h2 id="authTitle">Create your account</h2>
-    <p class="modal-sub" id="authSub">Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.</p>
+    <p class="modal-sub" id="authSub">Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦150 for 10 credits.</p>
     <div class="auth-toggle" role="tablist" aria-label="Account">
       <button type="button" id="tabSignup" class="active" role="tab" aria-selected="true">Sign up</button>
       <button type="button" id="tabLogin" role="tab" aria-selected="false">Log in</button>
@@ -1483,7 +1485,7 @@ function guideHTML(){
     /* Step 1 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">1</div><div>' +
       '<h3>Sign up</h3>' +
-      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦7,500 for 500 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. If you forget your password, reset it with a 6-digit code sent to your email, or change it anytime from your profile menu.</p>' +
+      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦150 for 10 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. If you forget your password, reset it with a 6-digit code sent to your email, or change it anytime from your profile menu.</p>' +
       '<div class="guide-actions">' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
@@ -1529,7 +1531,7 @@ function guideHTML(){
     /* Step 5 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">5</div><div>' +
       '<h3>Check your credits and models</h3>' +
-      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. A 500-credit pack covers roughly 500,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Credits cost $0.01 each (packs from 500 credits / ₦7,500), paid by bank transfer from your console.</p>' +
+      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. A 500-credit pack covers roughly 500,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Credits cost $0.01 each (packs from 10 credits / ₦150), paid by bank transfer from your console.</p>' +
       '<p style="margin-top:16px"><b style="color:var(--text)">Check your balance</b> with <code>GET /v1/usage</code>:</p>' +
     '</div></div>' +
     snippetHTML("guideUsageCode", usageExample) +
@@ -1583,13 +1585,13 @@ function landingHTML(){
       '<h1>One API key.<br><span class="grad-text">Learn cybersecurity.</span><br>Build security tools.</h1>' +
       '<p class="hero-sub">DoomGPT is an AI API that teaches cybersecurity — understand how attacks and defenses work, study red team and blue team concepts, and add security intelligence to your own tools with a single OpenAI-compatible endpoint.</p>' +
       '<div class="hero-ctas">' + heroCta + "</div>" +
-      '<p class="hero-note"><span><span class="tick">✓</span> <b>Pay as you go</b> — packs from ₦7,500</span><span><span class="tick">✓</span> Charged only on success</span><span><span class="tick">✓</span> 1 credit = 1,000 tokens</span></p>' +
+      '<p class="hero-note"><span><span class="tick">✓</span> <b>Pay as you go</b> — packs from ₦150</span><span><span class="tick">✓</span> Charged only on success</span><span><span class="tick">✓</span> 1 credit = 1,000 tokens</span></p>' +
     "</div>" +
     '<div id="codeWindowHolder">' + codeWindowHTML() + "</div>" +
   "</div></div>" +
 
   '<div class="strip"><div class="wrap strip-grid">' +
-    '<div class="strip-item"><div class="big">₦7,500</div><div class="small">starting pack · 500 credits</div></div>' +
+    '<div class="strip-item"><div class="big">₦150</div><div class="small">starting pack · 10 credits</div></div>' +
     '<div class="strip-item"><div class="big">$0.01</div><div class="small">per credit · 1,000 tokens each</div></div>' +
     '<div class="strip-item"><div class="big">2<span> models</span></div><div class="small">doomgpt-1 and doomgpt-1-mini</div></div>' +
     '<div class="strip-item"><div class="big">20<span>/min</span></div><div class="small">requests per API key</div></div>' +
@@ -1620,7 +1622,7 @@ function landingHTML(){
   '<section class="block alt" id="how"><div class="wrap">' +
     '<p class="kicker">How it works</p><h2>From sign-up to first response in three steps</h2>' +
     '<div class="cards cards-3">' +
-      '<div class="card"><div class="step-num">1</div><h3>Sign up</h3><p>Create an account with your email and password, then buy credits — packs start at ₦7,500 for 500 credits.</p></div>' +
+      '<div class="card"><div class="step-num">1</div><h3>Sign up</h3><p>Create an account with your email and password, then buy credits — packs start at ₦150 for 10 credits.</p></div>' +
       '<div class="card"><div class="step-num">2</div><h3>Generate a key</h3><p>Create an API key in the console. It looks like <code>sk-doom-…</code> and is shown once, so store it like a password.</p></div>' +
       '<div class="card"><div class="step-num">3</div><h3>Call the API</h3><p>POST to <code>/v1/chat/completions</code> with your key as a Bearer token. If you know the OpenAI format, you already know ours.</p></div>' +
     "</div></div></section>" +
@@ -1631,29 +1633,50 @@ function landingHTML(){
     '<p class="kicker">Pricing</p><h2>Simple, usage-based pricing in USD</h2>' +
     '<p class="section-sub">No seats, no tiers to decode. You pay for tokens: <b style="color:var(--text)">1 credit = 1,000 total tokens</b> (prompt + completion), with a minimum of 1 credit per successful request. Failed requests are never charged.</p>' +
     '<div class="cards cards-3">' +
+      '<div class="card"><div class="model-name">Mini</div>' +
+        '<div class="price-big">₦150 <small>/ 10 credits</small></div>' +
+        '<ul class="check-list"><li>~10,000 tokens</li><li>Try the API cheap</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li></ul>' +
+        (state.user
+          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+      "</div>" +
+      '<div class="card"><div class="model-name">Basic</div>' +
+        '<div class="price-big">₦750 <small>/ 50 credits</small></div>' +
+        '<ul class="check-list"><li>~50,000 tokens</li><li>For testing your app</li><li>Credits charged only on success</li></ul>' +
+        (state.user
+          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+      "</div>" +
       '<div class="card featured"><div class="model-name">Starter <span class="badge">Start here</span></div>' +
-        '<div class="price-big">₦7,500 <small>/ 500 credits</small></div>' +
-        '<ul class="check-list"><li>~500,000 tokens</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li><li>Up to 10 active API keys</li><li>Playground and usage console</li><li>20 requests/minute per key</li></ul>' +
+        '<div class="price-big">₦1,500 <small>/ 100 credits</small></div>' +
+        '<ul class="check-list"><li>~100,000 tokens</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li><li>Up to 10 active API keys</li><li>Playground and usage console</li><li>20 requests/minute per key</li></ul>' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
           : '<button type="button" class="btn btn-primary" id="pricingSignupBtn">Sign up to buy credits</button>') +
       "</div>" +
       '<div class="card"><div class="model-name">Growth</div>' +
+        '<div class="price-big">₦7,500 <small>/ 500 credits</small></div>' +
+        '<ul class="check-list"><li>~500,000 tokens</li><li>Same rate for both models</li><li>Balance never goes negative</li></ul>' +
+        (state.user
+          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
+      "</div>" +
+      '<div class="card"><div class="model-name">Pro</div>' +
         '<div class="price-big">₦15,000 <small>/ 1,000 credits</small></div>' +
-        '<ul class="check-list"><li>~1M tokens</li><li>Same rate for both models</li><li>Credits charged only on success</li><li>Balance never goes negative</li></ul>' +
+        '<ul class="check-list"><li>~1M tokens</li><li>For growing apps</li><li>Top up anytime by bank transfer</li></ul>' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
           : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
       "</div>" +
       '<div class="card"><div class="model-name">Scale</div>' +
         '<div class="price-big">₦75,000 <small>/ 5,000 credits</small></div>' +
-        '<ul class="check-list"><li>~5M tokens</li><li>For production apps</li><li>Top up anytime by bank transfer</li><li>Upload your receipt for faster AI confirmation</li></ul>' +
+        '<ul class="check-list"><li>~5M tokens</li><li>For production apps</li><li>Upload your receipt for faster AI confirmation</li></ul>' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
           : '<button type="button" class="btn btn-primary" id="pricingBuyBtn">Sign up to buy credits</button>') +
         '<p class="soon-note">Pay by bank transfer from your console. New accounts start at 0 credits — buy a pack before your first API call.</p>' +
       "</div>" +
-    "</div></div></section>" +
+"</div></div></section>" +
 
   '<section class="block alt" id="faq"><div class="wrap">' +
     '<p class="kicker">FAQ</p><h2>Questions, answered plainly</h2>' +
@@ -1663,7 +1686,7 @@ function landingHTML(){
       "<details><summary>What if I forget my password?</summary><p>Tap <b>Forgot password?</b> on the log-in screen and we email you a 6-digit reset code. Already logged in? Open your profile menu (top right) and choose <b>Change password</b>. Temporary/disposable email addresses can't sign up, and new accounts verify their email with a 6-digit code before buying credits or generating keys.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
-      "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
+      "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — by bank transfer from your console. Packs start small: 10 credits (₦150), 50 credits (₦750), and 100 credits (₦1,500), up to 500 credits (₦7,500), 1,000 credits (₦15,000), and 5,000 credits (₦75,000), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
       "<details><summary>Is the API OpenAI-compatible?</summary><p>Yes, for chat completions. <code>POST /v1/chat/completions</code> accepts the familiar <code>model</code> + <code>messages</code> shape and returns <code>choices[0].message.content</code> with a <code>usage</code> block, so existing client code needs only a new base URL, key, and model name.</p></details>" +
     "</div></div></section>" +
 
@@ -1775,7 +1798,7 @@ async function renderConsole(){
         '<div class="stat"><div class="label">Total tokens</div><div class="value">' + fmt(u.total_tokens) + '</div><div class="hint">Prompt + completion</div></div>' +
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
-      (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦7,500 for 500 credits) and pay by bank transfer before making API calls.</div>' : "") +
+      (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦150 for 10 credits) and pay by bank transfer before making API calls.</div>' : "") +
       '<div id="paymentsBody"></div><div id="accountBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
     loadPayments();
@@ -1850,7 +1873,7 @@ async function loadPayments(){
     var data = await api("/api/payments/orders");
     var packs = (data.packs || []).map(function(pk){
       return '<button type="button" class="btn btn-ghost" data-pack="' + pk.credits + '">' +
-        fmt(pk.credits) + " credits — $" + pk.amount_usd + " (" + fmtNgn(pk.amount_ngn) + ")</button>";
+        fmt(pk.credits) + " credits — $" + Number(pk.amount_usd).toFixed(2) + " (" + fmtNgn(pk.amount_ngn) + ")</button>";
     }).join(" ");
     var orders = data.orders || [];
     if(!currentOrder){
@@ -1865,7 +1888,7 @@ async function loadPayments(){
       '<div class="panel"><h2>Buy credits — bank transfer</h2>' +
       '<p class="panel-sub">Pick a pack, transfer the naira amount to the account shown, use your order reference as the narration, then submit your sender details and upload your transfer screenshot for faster AI confirmation.</p>' +
       (data.payments_configured ? "" : '<div class="alert error show">Bank-transfer payments are not configured yet — please check back soon.</div>') +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">' + packs + "</div>" +
+      '<div class="pack-grid">' + packs + "</div>" +
       '<div id="orderDetail"></div>' +
       (rows ? '<h3 style="margin:18px 0 10px">Your payment orders</h3><div class="table-scroll"><table><thead><tr><th>Reference</th><th>Pack</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
       "</div>";
@@ -2563,7 +2586,7 @@ function renderDocs(){
 
       '<h2 id="doc-limits">Limits &amp; credits</h2>' +
       "<ul>" +
-      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts start at 0 credits. Credits are $0.01 each (packs: 500 credits ₦7,500 · 1,000 credits ₦15,000 · 5,000 credits ₦75,000), bought by bank transfer in the console.</li>" +
+      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts start at 0 credits. Credits are $0.01 each (packs: 10 credits ₦150 · 50 credits ₦750 · 100 credits ₦1,500 · 500 credits ₦7,500 · 1,000 credits ₦15,000 · 5,000 credits ₦75,000), bought by bank transfer in the console.</li>" +
       "<li><b style=\"color:var(--text)\">Charging:</b> only successful requests are charged. Upstream failures cost nothing, and your balance never goes negative.</li>" +
       "<li><b style=\"color:var(--text)\">Rate limit:</b> 20 requests per minute per API key (429 beyond that).</li>" +
       "<li><b style=\"color:var(--text)\">Request caps:</b> max_tokens default 512, max 2,048 · up to 50 messages · up to 32,000 total message characters · temperature 0–2 (accepted for OpenAI compatibility; effect varies by model).</li>" +
@@ -2616,7 +2639,7 @@ function setAuthMode(mode){
   document.getElementById("authTitle").textContent =
     signup ? "Create your account" : anyReset ? "Reset your password" : "Welcome back";
   document.getElementById("authSub").innerHTML = signup
-    ? 'Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.'
+    ? 'Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦150 for 10 credits.'
     : resetUnavailable
       ? "Password reset emails aren't available yet. Contact the admin for help getting back into your account, or try again later."
       : resetRequest
