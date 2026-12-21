@@ -201,36 +201,7 @@ async function verifyPassword(password, stored) {
 const DUMMY_PASSWORD_HASH =
   "pbkdf2-sha256$100000$ZG9vbWdwdC1kdW1teS1zYWx0$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
-// ---------------------------------------------------------------------------
-// Recovery codes (password reset without an email service): shown once at
-// signup / regeneration, only the SHA-256 hash is stored, single-use.
-// Format DOOM-XXXX-XXXX-XXXX from a 32-char unambiguous alphabet
-// (12 chars x 5 bits = 60 bits of entropy).
-// ---------------------------------------------------------------------------
-
-const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // exactly 32
-const DUMMY_RECOVERY_HASH = "0".repeat(64); // never matches; timing blunting
-
-function generateRecoveryCode() {
-  const bytes = randomBytes(12);
-  const chars = [...bytes].map((b) => RECOVERY_ALPHABET[b % 32]).join("");
-  return `DOOM-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`;
-}
-
-// Accept the code with or without dashes/spaces, any case. Returns the
-// canonical DOOM-XXXX-XXXX-XXXX form, or null if it can't be one.
-function normalizeRecoveryCode(input) {
-  if (typeof input !== "string") return null;
-  let compact = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (compact.startsWith("DOOM")) compact = compact.slice(4);
-  if (!/^[A-Z0-9]{12}$/.test(compact)) return null;
-  return `DOOM-${compact.slice(0, 4)}-${compact.slice(4, 8)}-${compact.slice(8, 12)}`;
-}
-
-async function recoveryCodeHash(code) {
-  return sha256Hex(code);
-}
-
+// Constant-time-ish hex hash comparison (email codes).
 function hashEquals(a, b) {
   const enc = new TextEncoder();
   return timingSafeEqual(enc.encode(String(a)), enc.encode(String(b)));
@@ -260,7 +231,7 @@ function ensureSchema(db) {
           subscription_status TEXT,
           subscription_credits INTEGER NOT NULL DEFAULT 0,
           subscribed_at INTEGER,
-          recovery_code_hash TEXT,
+          recovery_code_hash TEXT, -- legacy column, no longer used
           canonical_email TEXT,
           email_verified_at INTEGER
         )`),
@@ -518,7 +489,7 @@ async function getSessionUser(request, db) {
   const tokenHash = await sha256Hex(token);
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.credits, u.created_at, u.banned_at, u.subscription_status, u.subscription_credits, u.subscribed_at, u.email_verified_at, u.recovery_code_hash, u.email_verified_at, s.expires_at
+      `SELECT u.id, u.email, u.credits, u.created_at, u.banned_at, u.subscription_status, u.subscription_credits, u.subscribed_at, u.email_verified_at, s.expires_at
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
     )
@@ -1464,20 +1435,16 @@ async function handleSignup(request, env) {
 
   const id = crypto.randomUUID();
   const { passHash, salt } = await hashPassword(password);
-  // NO-BREAK RULE: no email provider configured -> auto-verify and hand
-  // over the recovery code now, exactly as before verification existed.
-  // With a provider, the account starts unverified and the recovery
-  // code is generated + shown only after the email code checks out.
+  // NO-BREAK RULE: no email provider configured -> auto-verify,
+  // exactly as before verification existed.
   const needsVerification = emailConfigured(env) && !isAdminUser({ email }, env);
-  const recoveryCode = needsVerification ? null : generateRecoveryCode();
-  const recoveryHash = recoveryCode ? await recoveryCodeHash(recoveryCode) : null;
   const now = Date.now();
   try {
     await db
       .prepare(
-        "INSERT INTO users (id, email, pass_hash, salt, credits, created_at, recovery_code_hash, canonical_email, email_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "INSERT INTO users (id, email, pass_hash, salt, credits, created_at, canonical_email, email_verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
       )
-      .bind(id, email, passHash, salt, STARTING_CREDITS, now, recoveryHash, canonical, needsVerification ? null : now)
+      .bind(id, email, passHash, salt, STARTING_CREDITS, now, canonical, needsVerification ? null : now)
       .run();
   } catch (err) {
     if (String(err && err.message).includes("UNIQUE")) {
@@ -1505,15 +1472,11 @@ async function handleSignup(request, env) {
       user: {
         id, email, credits: STARTING_CREDITS,
         can_generate_key: isAdminUser({ email }, env),
-        has_recovery_code: !!recoveryCode,
         email_verified: !needsVerification,
       },
       needs_verification: needsVerification,
       email_sent: emailSent,
       email_configured: emailConfigured(env),
-      // Shown exactly once; only its hash is stored. With verification
-      // pending this arrives from the verify endpoint instead.
-      ...(recoveryCode ? { recovery_code: recoveryCode } : {}),
     },
     { "Set-Cookie": sessionCookieHeader(token) }
   );
@@ -1528,7 +1491,7 @@ async function handleLogin(request, env) {
   await checkAuthRateLimit(db, canonical, ipHash);
 
   const user = await db
-    .prepare("SELECT id, email, pass_hash, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE canonical_email = ? OR email = ?")
+    .prepare("SELECT id, email, pass_hash, credits, banned_at, subscription_status, email_verified_at FROM users WHERE canonical_email = ? OR email = ?")
     .bind(canonical, email)
     .first();
 
@@ -1547,112 +1510,60 @@ async function handleLogin(request, env) {
   const token = await createSession(db, user.id);
   return jsonResponse(
     200,
-    { user: { id: user.id, email: user.email, credits: user.credits, can_generate_key: await canGenerateKey(db, user, env), has_recovery_code: !!user.recovery_code_hash, email_verified: isEmailVerified(user, env) }, needs_verification: !isEmailVerified(user, env), email_configured: emailConfigured(env) },
+    { user: { id: user.id, email: user.email, credits: user.credits, can_generate_key: await canGenerateKey(db, user, env), email_verified: isEmailVerified(user, env) }, needs_verification: !isEmailVerified(user, env), email_configured: emailConfigured(env) },
     { "Set-Cookie": sessionCookieHeader(token) }
   );
 }
 
-// Password reset with the one-time recovery code (no email service, so
-// this code is the only way back in). Generic error for unknown email /
-// wrong / already-used code; failures share the login rate limit.
-async function handleResetPassword(request, env) {
+// POST /api/change-password {current_password, new_password} — session
+// required (CSRF origin check runs in the router for all /api writes).
+// Verifies the current password (PBKDF2), shares the auth failure rate
+// limit, and invalidates every OTHER session so a password change logs
+// out other devices while this one stays signed in.
+async function handleChangePassword(request, env) {
+  const db = env.DB;
+  const sessionUser = await requireUser(request, db);
   const body = await readJsonBody(request);
-  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const newPassword =
-    typeof body.new_password === "string" ? body.new_password
+  const currentPassword =
+    typeof body.current_password === "string" ? body.current_password
     : typeof body.password === "string" ? body.password : "";
+  const newPassword =
+    typeof body.new_password === "string" ? body.new_password : "";
   if (newPassword.length < 8 || newPassword.length > 128) {
     throw new HttpError(400, "New password must be between 8 and 128 characters.", "INVALID_PASSWORD");
   }
-  const db = env.DB;
-  const ipHash = await authIpHash(request);
-  const canonical = canonicalEmail(email);
-  await checkAuthRateLimit(db, canonical, ipHash);
-
-  const generic = () =>
-    new HttpError(
-      401,
-      "That email and recovery code don't match. Check both and try again.",
-      "BAD_RECOVERY_CODE"
-    );
-  const user = email
-    ? await db
-        .prepare(
-          "SELECT id, email, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE canonical_email = ? OR email = ?"
-        )
-        .bind(canonical, email)
-        .first()
-    : null;
-  const normalized = normalizeRecoveryCode(body.recovery_code);
-  // Always hash + compare (dummy hash when there's nothing to compare)
-  // so timing doesn't reveal whether the account/code exists.
-  const presentedHash = await recoveryCodeHash(normalized || "DOOM-XXXX-XXXX-XXXX");
-  const storedHash = user && user.recovery_code_hash ? user.recovery_code_hash : DUMMY_RECOVERY_HASH;
-  const codeOk = !!normalized && !!user && !!user.recovery_code_hash && hashEquals(presentedHash, storedHash);
-  if (!codeOk || user.banned_at != null) {
-    await recordAuthFailure(db, canonical, ipHash);
-    throw generic();
+  if (newPassword === currentPassword) {
+    throw new HttpError(400, "New password must be different from your current password.", "SAME_PASSWORD");
   }
-
-  const { passHash, salt } = await hashPassword(newPassword);
-  // Single-use: clear the code in the same conditional update that sets
-  // the new password, so a raced second use matches nothing.
-  const updated = await db
-    .prepare(
-      "UPDATE users SET pass_hash = ?, salt = ?, recovery_code_hash = NULL WHERE id = ? AND recovery_code_hash = ?"
-    )
-    .bind(passHash, salt, user.id, user.recovery_code_hash)
-    .run();
-  if (!updated.meta || updated.meta.changes !== 1) {
-    await recordAuthFailure(db, canonical, ipHash);
-    throw generic();
-  }
-  // Invalidate every existing session, then log the user in fresh.
-  await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id).run();
-  await clearAuthFailures(db, canonical, ipHash);
-  const token = await createSession(db, user.id);
-  return jsonResponse(
-    200,
-    {
-      ok: true,
-      user: {
-        id: user.id, email: user.email, credits: user.credits,
-        can_generate_key: await canGenerateKey(db, user, env),
-        has_recovery_code: false,
-        email_verified: isEmailVerified(user, env),
-      },
-      email_configured: emailConfigured(env),
-    },
-    { "Set-Cookie": sessionCookieHeader(token) }
-  );
-}
-
-// Generate/regenerate the recovery code from the console. Requires the
-// current password; the previous code stops working immediately.
-async function handleRegenerateRecoveryCode(request, env) {
-  const db = env.DB;
-  const sessionUser = await requireVerifiedUser(request, env);
-  const body = await readJsonBody(request);
-  const password = typeof body.password === "string" ? body.password : "";
   const ipHash = await authIpHash(request);
   await checkAuthRateLimit(db, sessionUser.email, ipHash);
   const user = await db
-    .prepare("SELECT id, email, pass_hash FROM users WHERE id = ?")
+    .prepare("SELECT id, email, pass_hash, credits, banned_at, subscription_status, email_verified_at FROM users WHERE id = ?")
     .bind(sessionUser.id)
     .first();
-  const ok = await verifyPassword(password, user ? user.pass_hash : DUMMY_PASSWORD_HASH);
+  const ok = await verifyPassword(currentPassword, user ? user.pass_hash : DUMMY_PASSWORD_HASH);
   if (!user || !ok) {
     await recordAuthFailure(db, sessionUser.email, ipHash);
-    throw new HttpError(401, "Password is incorrect.", "BAD_CREDENTIALS");
+    throw new HttpError(401, "Current password is incorrect.", "BAD_CREDENTIALS");
   }
-  await clearAuthFailures(db, sessionUser.email, ipHash);
-  const recoveryCode = generateRecoveryCode();
+  const { passHash, salt } = await hashPassword(newPassword);
   await db
-    .prepare("UPDATE users SET recovery_code_hash = ? WHERE id = ?")
-    .bind(await recoveryCodeHash(recoveryCode), user.id)
+    .prepare("UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?")
+    .bind(passHash, salt, user.id)
     .run();
-  // Shown exactly once; only its hash is stored.
-  return jsonResponse(200, { ok: true, recovery_code: recoveryCode });
+  // Keep this session, invalidate all others.
+  const token = parseCookies(request)[SESSION_COOKIE] || "";
+  const tokenHash = await sha256Hex(token);
+  await db
+    .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+    .bind(user.id, tokenHash)
+    .run();
+  await clearAuthFailures(db, sessionUser.email, ipHash);
+  return jsonResponse(200, {
+    ok: true,
+    user: publicAuthUser(user, env, await canGenerateKey(db, user, env)),
+    email_configured: emailConfigured(env),
+  });
 }
 
 function publicAuthUser(user, env, canGenerate) {
@@ -1661,20 +1572,18 @@ function publicAuthUser(user, env, canGenerate) {
     email: user.email,
     credits: user.credits,
     can_generate_key: canGenerate,
-    has_recovery_code: !!user.recovery_code_hash,
     email_verified: isEmailVerified(user, env),
   };
 }
 
 // POST /api/auth/verify-email {code} — session required (issued at
-// signup/login). On success the recovery code is generated and shown
-// once, if the account doesn't have one yet.
+// signup/login).
 async function handleVerifyEmail(request, env) {
   const db = env.DB;
   const sessionUser = await requireUser(request, db);
   const body = await readJsonBody(request);
   const user = await db
-    .prepare("SELECT id, email, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE id = ?")
+    .prepare("SELECT id, email, credits, banned_at, subscription_status, email_verified_at FROM users WHERE id = ?")
     .bind(sessionUser.id)
     .first();
   if (!user) throw new HttpError(401, "Please log in first.", "LOGIN_REQUIRED");
@@ -1699,23 +1608,12 @@ async function handleVerifyEmail(request, env) {
     }
   }
   const now = Date.now();
-  let recoveryCode = null;
-  if (!user.recovery_code_hash) {
-    recoveryCode = generateRecoveryCode();
-    await db
-      .prepare("UPDATE users SET email_verified_at = ?, recovery_code_hash = ? WHERE id = ?")
-      .bind(now, await recoveryCodeHash(recoveryCode), user.id)
-      .run();
-    user.recovery_code_hash = "set";
-  } else {
-    await db.prepare("UPDATE users SET email_verified_at = ? WHERE id = ?").bind(now, user.id).run();
-  }
+  await db.prepare("UPDATE users SET email_verified_at = ? WHERE id = ?").bind(now, user.id).run();
   user.email_verified_at = now;
   return jsonResponse(200, {
     ok: true,
     user: publicAuthUser(user, env, await canGenerateKey(db, user, env)),
     email_configured: emailConfigured(env),
-    ...(recoveryCode ? { recovery_code: recoveryCode } : {}),
   });
 }
 
@@ -1787,7 +1685,7 @@ async function handleResetPasswordEmail(request, env) {
     new HttpError(401, "That email and code don't match. Check both and try again.", "BAD_RESET_CODE");
   const user = email
     ? await db
-        .prepare("SELECT id, email, credits, banned_at, subscription_status, recovery_code_hash, email_verified_at FROM users WHERE canonical_email = ? OR email = ?")
+        .prepare("SELECT id, email, credits, banned_at, subscription_status, email_verified_at FROM users WHERE canonical_email = ? OR email = ?")
         .bind(canonical, email)
         .first()
     : null;
@@ -1855,7 +1753,6 @@ async function handleMe(request, env) {
           credits: active.credits,
           created_at: active.created_at,
           can_generate_key: await canGenerateKey(env.DB, active, env),
-          has_recovery_code: !!active.recovery_code_hash,
           email_verified: isEmailVerified(active, env),
         }
       : null,
@@ -3033,8 +2930,8 @@ async function handleV1Usage(request, env) {
 const API_ROUTES = [
   { method: "POST", pattern: /^\/api\/auth\/signup$/, handler: handleSignup, needsDb: true },
   { method: "POST", pattern: /^\/api\/auth\/login$/, handler: handleLogin, needsDb: true },
-  { method: "POST", pattern: /^\/api\/auth\/reset-password$/, handler: handleResetPassword, needsDb: true },
-  { method: "POST", pattern: /^\/api\/auth\/recovery-code$/, handler: handleRegenerateRecoveryCode, needsDb: true },
+  { method: "POST", pattern: /^\/api\/change-password$/, handler: handleChangePassword, needsDb: true },
+  { method: "POST", pattern: /^\/api\/auth\/change-password$/, handler: handleChangePassword, needsDb: true },
   { method: "POST", pattern: /^\/api\/auth\/verify-email$/, handler: handleVerifyEmail, needsDb: true },
   { method: "POST", pattern: /^\/api\/auth\/resend-verification$/, handler: handleResendVerification, needsDb: true },
   { method: "POST", pattern: /^\/api\/auth\/forgot-password$/, handler: handleForgotPassword, needsDb: true },

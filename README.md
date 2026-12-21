@@ -21,8 +21,9 @@ sign-up. Text-based AI only — no image or voice endpoints.
   expiry, 5 attempts, resend 1/60s max 5/hour) when a provider is
   configured — existing accounts are grandfathered verified, and with
   no provider configured signup auto-verifies (no-break rule).
-  Password reset by email code or one-time recovery code
-  (`DOOM-XXXX-XXXX-XXXX`, shown once, hash-only storage).
+  Password reset by 6-digit email code; logged-in users change their
+  password from the profile menu (`POST /api/change-password`, current
+  password verified, other sessions invalidated).
 - **Developer console** — credits balance, usage totals, recent request
   log (no prompt content stored), API key management (generate with
   one-time secret display, only SHA-256 hash stored, revoke, last-used),

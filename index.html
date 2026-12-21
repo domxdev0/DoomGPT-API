@@ -656,7 +656,7 @@ h1{font-size:clamp(44px,5.2vw,64px)}
 
 .nav-links a,.footer-grid nav a,.subnav a,.docs-side a,.logo{text-decoration:none}
 
-/* streaming toggle + recovery */
+/* streaming toggle */
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;
   border:1px solid var(--border2);border-radius:12px;padding:10px 14px;margin-bottom:16px;background:#0a0a0d}
 .switch-row .switch-label{color:var(--text);font-size:15px;font-weight:650}
@@ -671,14 +671,46 @@ h1{font-size:clamp(44px,5.2vw,64px)}
 .forgot-row{display:flex;justify-content:flex-end;margin:-6px 0 4px}
 .link-btn{background:none;border:none;color:var(--muted);font-size:14.5px;font-weight:620;min-height:44px;padding:8px 4px;cursor:pointer}
 .link-btn:hover{color:#fff;text-decoration:underline}
-#recoveryBackdrop .secret-box .btn{width:auto;flex:none;margin-top:0}
-.recovery-value{letter-spacing:.04em;font-size:16px;justify-content:center;text-align:center}
 .verify-code-input{text-align:center;font-family:var(--mono);font-size:28px!important;letter-spacing:.45em;font-weight:700}
 .verify-actions{display:grid;gap:10px;margin-top:14px}
 .verify-actions .btn{width:100%}
 #verifyBackdrop .auth-modal{max-width:440px}
 .stream-cursor::after{content:"▍";color:var(--red-bright);animation:blink 0.8s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
+
+
+/* ---------- profile menu (avatar dropdown, replaces plain log out) ---------- */
+.profile-wrap{position:relative;flex:none}
+.profile-btn{width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,59,59,.65);
+  background:linear-gradient(135deg,#2a0508,#0a0a0d);color:#fff;font-size:18px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;position:relative;flex:none;
+  box-shadow:0 4px 18px rgba(229,9,20,.35);transition:border-color .15s,transform .15s}
+.profile-btn:hover{border-color:var(--red);transform:translateY(-1px)}
+.profile-btn .caret{position:absolute;right:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;
+  background:var(--red-deep);border:2px solid #000;color:#fff;font-size:9px;line-height:1;
+  display:flex;align-items:center;justify-content:center;pointer-events:none}
+.profile-menu{position:absolute;right:0;top:calc(100% + 10px);width:min(324px,calc(100vw - 36px));
+  background:#0d0d0d;border:1px solid var(--border2);border-radius:14px;
+  box-shadow:0 30px 80px rgba(0,0,0,.8);padding:8px;z-index:90;display:none}
+.profile-menu.open{display:block}
+.profile-head{display:flex;gap:12px;align-items:center;padding:12px 12px 14px;border-bottom:1px solid var(--border);margin-bottom:6px}
+.profile-head .avatar{width:46px;height:46px;font-size:18px}
+.profile-head-main{min-width:0;flex:1}
+.profile-email{color:var(--text);font-weight:680;font-size:15px;overflow-wrap:anywhere;line-height:1.35}
+.profile-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px;color:var(--muted);font-size:13px}
+.profile-item{display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:12px 14px;
+  background:none;border:none;border-radius:10px;color:var(--body);font-size:15.5px;font-weight:600;
+  text-align:left;text-decoration:none;cursor:pointer}
+.profile-item:hover{background:rgba(255,255,255,.06);color:#fff;text-decoration:none}
+.profile-item .pi-icon{width:22px;flex:none;text-align:center;color:var(--red-bright);font-family:var(--mono);font-size:14px}
+.profile-item.danger{color:#ff8a8a}
+.profile-item.danger:hover{background:rgba(229,9,20,.14);color:#ffb3b3}
+.profile-divider{border-top:1px solid var(--border);margin:6px 0}
+#changePasswordBackdrop .auth-modal{max-width:440px}
+#changePasswordBackdrop .input{min-height:56px;font-size:16px;padding:15px 16px;border-radius:10px;background:#000}
+#changePasswordBackdrop .password-wrap .input{padding-right:84px}
+.change-pw-actions{display:grid;gap:10px;margin-top:6px}
+.change-pw-actions .btn{width:100%;min-height:54px}
 
 /* ---------- phone-first pass: auth sheet + full mobile experience ----------
    Grok-style black/red. Every tap target >=44px on phone, inputs 16px
@@ -720,7 +752,9 @@ body.modal-open{overflow:hidden}
   .nav-right{margin-left:auto;gap:8px;flex-wrap:nowrap}
   .nav-right .btn{min-height:44px;padding:10px 15px;font-size:14.5px;border-radius:9px}
   .credits-pill{min-height:40px;padding:8px 12px;font-size:12.5px}
-  .user-chip .avatar{display:none}
+  .profile-btn{width:48px;height:48px}
+  .profile-menu{width:min(324px,calc(100vw - 36px))}
+  .profile-item{min-height:54px;font-size:16px}
   .nav-links{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;gap:2px;padding:2px 0 6px;
     scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .nav-links::-webkit-scrollbar{display:none}
@@ -833,7 +867,6 @@ body.modal-open{overflow:hidden}
   .usage-chip{font-size:12.5px;padding:8px 12px}
   .secret-box{display:grid;grid-template-columns:minmax(0,1fr)}
   .secret-box .btn{width:100%}
-  #recoveryBackdrop .secret-box .btn{width:100%}
   .switch-row{min-height:58px}
 
   /* admin */
@@ -928,12 +961,12 @@ body.modal-open{overflow:hidden}
         <input class="input" id="authEmail" type="email" name="email" autocomplete="email" inputmode="email"
           autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="you@company.com" required>
       </div>
-      <div class="field" id="authRecoveryField" style="display:none">
-        <label for="authRecoveryCode" id="authRecoveryLabel">Recovery code</label>
-        <input class="input mono" id="authRecoveryCode" type="text" name="recovery_code" autocomplete="off"
-          autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next"
-          placeholder="DOOM-XXXX-XXXX-XXXX">
-        <p class="hint" id="authRecoveryHint">The code shown once when you signed up. It works one time only.</p>
+      <div class="field" id="authCodeField" style="display:none">
+        <label for="authCode">Email reset code</label>
+        <input class="input mono" id="authCode" type="text" name="code" autocomplete="one-time-code"
+          inputmode="numeric" pattern="[0-9]*" maxlength="6" autocapitalize="none" autocorrect="off"
+          spellcheck="false" enterkeyhint="next" placeholder="123456">
+        <p class="hint">The 6-digit code from your email. It expires in 15 minutes.</p>
       </div>
       <div class="field" id="authPasswordField">
         <label for="authPassword" id="authPasswordLabel">Password</label>
@@ -948,10 +981,6 @@ body.modal-open{overflow:hidden}
       <div class="forgot-row" id="forgotRow" style="display:none">
         <button type="button" class="link-btn" id="forgotBtn">Forgot password?</button>
       </div>
-      <div class="forgot-row" id="resetChoiceRow" style="display:none;justify-content:space-between">
-        <button type="button" class="link-btn" id="emailResetBtn">Email me a reset code instead</button>
-        <button type="button" class="link-btn" id="recoveryResetBtn" style="display:none">Use recovery code instead</button>
-      </div>
       <div class="forgot-row" id="backToLoginRow" style="display:none">
         <button type="button" class="link-btn" id="backToLoginBtn">Back to log in</button>
       </div>
@@ -959,7 +988,7 @@ body.modal-open{overflow:hidden}
         <button class="btn btn-primary btn-lg" type="submit" id="authSubmit">Create account</button>
       </div>
     </form>
-    <p class="fineprint" id="authFineprint">No email verification yet, and no reset emails — when you sign up we show a one-time <b style="color:var(--text)">recovery code</b>. Save it: it's your only way back in if you forget your password.</p>
+    <p class="fineprint" id="authFineprint">Use a real email address — temporary emails are blocked. We email you a 6-digit verification code to finish signing up.</p>
   </div>
 </div>
 
@@ -1004,17 +1033,46 @@ body.modal-open{overflow:hidden}
   </div>
 </div>
 
-<div class="modal-backdrop" id="recoveryBackdrop" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
-  <div class="modal wide">
-    <button class="modal-close" id="recoveryClose" aria-label="Close">&times;</button>
-    <h2 id="recoveryTitle">Save your recovery code</h2>
-    <p class="modal-sub">This code resets your password if you ever forget it — your backup way back in, alongside the email reset code.</p>
-    <div class="alert warn show"><b>Save it now — you won't see it again.</b> We only store a hash of this code. Keep it somewhere safe, like a password manager or a note only you can see. It works one time; after using it, generate a new one in your console.</div>
-    <div class="secret-box">
-      <div class="secret-value recovery-value" id="recoveryValue"></div>
-      <button class="btn btn-primary" id="copyRecoveryBtn" type="button">Copy</button>
+<div class="modal-backdrop" id="changePasswordBackdrop" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle">
+  <div class="modal auth-modal">
+    <div class="auth-top">
+      <div class="logo"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></div>
+      <button class="modal-close" id="changePasswordClose" aria-label="Close">&times;</button>
     </div>
-    <button class="btn btn-ghost" id="recoveryDoneBtn" type="button">I've saved my recovery code</button>
+    <h2 id="changePasswordTitle">Change password</h2>
+    <p class="modal-sub">Enter your current password, then choose a new one. Other devices will be logged out.</p>
+    <div class="alert error" id="changePasswordError" role="alert"></div>
+    <form id="changePasswordForm" novalidate>
+      <div class="field">
+        <label for="currentPassword">Current password</label>
+        <div class="password-wrap">
+          <input class="input" id="currentPassword" type="password" name="current_password" autocomplete="current-password"
+            autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Your current password" required>
+          <button type="button" class="password-toggle" data-pw-toggle="currentPassword" aria-label="Show current password" aria-pressed="false">Show</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="newPassword">New password</label>
+        <div class="password-wrap">
+          <input class="input" id="newPassword" type="password" name="new_password" autocomplete="new-password"
+            autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" minlength="8" placeholder="At least 8 characters" required>
+          <button type="button" class="password-toggle" data-pw-toggle="newPassword" aria-label="Show new password" aria-pressed="false">Show</button>
+        </div>
+        <p class="hint">Use at least 8 characters.</p>
+      </div>
+      <div class="field">
+        <label for="confirmPassword">Confirm new password</label>
+        <div class="password-wrap">
+          <input class="input" id="confirmPassword" type="password" name="confirm_password" autocomplete="new-password"
+            autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" minlength="8" placeholder="Repeat the new password" required>
+          <button type="button" class="password-toggle" data-pw-toggle="confirmPassword" aria-label="Show confirmation password" aria-pressed="false">Show</button>
+        </div>
+      </div>
+      <div class="change-pw-actions">
+        <button class="btn btn-primary btn-lg" type="submit" id="changePasswordSubmit">Change password</button>
+        <button class="btn btn-ghost" type="button" id="changePasswordCancel">Cancel</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -1070,7 +1128,7 @@ async function api(path, opts){
   return data;
 }
 function friendlyError(e){
-  if(e && e.code && ["INVALID_CODE","BAD_RECOVERY_CODE","BAD_RESET_CODE","CODE_EXPIRED",
+  if(e && e.code && ["INVALID_CODE","BAD_RESET_CODE","CODE_EXPIRED","SAME_PASSWORD","INVALID_PASSWORD",
       "CODE_ATTEMPTS_EXCEEDED","RESEND_TOO_SOON","SIGNUP_RATE_LIMITED","RATE_LIMITED",
       "DISPOSABLE_EMAIL","INVALID_EMAIL_DOMAIN","EMAIL_NOT_VERIFIED"].indexOf(e.code) >= 0)
     return e.message;
@@ -1283,21 +1341,69 @@ function bindGuide(){
   });
 }
 
-/* ---------------- nav ---------------- */
+/* ---------------- nav + profile menu ---------------- */
+function closeProfileMenu(){
+  state.profileOpen = false;
+  var menu = document.getElementById("profileMenu");
+  var btn = document.getElementById("profileBtn");
+  if(menu) menu.classList.remove("open");
+  if(btn) btn.setAttribute("aria-expanded", "false");
+}
 function renderNav(){
   var right = document.getElementById("navRight");
   if(state.user){
     var initial = (state.user.email || "?").charAt(0).toUpperCase();
+    var verified = state.user.email_verified !== false;
     right.innerHTML =
       '<span class="credits-pill" id="navCredits"><span class="dot"></span>' + fmt(state.user.credits) + " credits</span>" +
-      '<span class="user-chip"><span class="avatar">' + esc(initial) + '</span><span class="user-email">' + esc(state.user.email) + "</span></span>" +
-      '<button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button>';
+      '<div class="profile-wrap">' +
+        '<button type="button" class="profile-btn" id="profileBtn" aria-haspopup="menu" ' +
+          'aria-expanded="' + (state.profileOpen ? "true" : "false") + '" aria-label="Account menu for ' + esc(state.user.email) + '">' +
+          esc(initial) + '<span class="caret" aria-hidden="true">&#9662;</span></button>' +
+        '<div class="profile-menu' + (state.profileOpen ? " open" : "") + '" id="profileMenu" role="menu" aria-label="Account">' +
+          '<div class="profile-head"><span class="avatar" aria-hidden="true">' + esc(initial) + "</span>" +
+            '<div class="profile-head-main"><div class="profile-email">' + esc(state.user.email) + "</div>" +
+            '<div class="profile-meta"><span>' + fmt(state.user.credits) + ' credits</span>' +
+            (verified
+              ? '<span class="status ok">Verified</span>'
+              : '<span class="status warn">Unverified</span>') +
+            "</div></div></div>" +
+          '<a class="profile-item" role="menuitem" href="#/console"><span class="pi-icon" aria-hidden="true">&gt;_</span>Console</a>' +
+          '<a class="profile-item" role="menuitem" href="#/keys"><span class="pi-icon" aria-hidden="true">sk</span>API keys</a>' +
+          '<a class="profile-item" role="menuitem" href="#/console" id="profileBuyCredits"><span class="pi-icon" aria-hidden="true">+</span>Buy credits</a>' +
+          '<div class="profile-divider"></div>' +
+          '<button type="button" class="profile-item" role="menuitem" id="profileChangePassword"><span class="pi-icon" aria-hidden="true">**</span>Change password</button>' +
+          '<button type="button" class="profile-item danger" role="menuitem" id="logoutBtn"><span class="pi-icon" aria-hidden="true">&larr;</span>Log out</button>' +
+        "</div></div>";
+    document.getElementById("profileBtn").addEventListener("click", function(ev){
+      ev.stopPropagation();
+      state.profileOpen = !state.profileOpen;
+      var menu = document.getElementById("profileMenu");
+      if(menu) menu.classList.toggle("open", !!state.profileOpen);
+      this.setAttribute("aria-expanded", state.profileOpen ? "true" : "false");
+    });
+    document.getElementById("profileMenu").addEventListener("click", function(ev){
+      ev.stopPropagation();
+      if(ev.target.closest("a")) closeProfileMenu();
+    });
+    document.getElementById("profileBuyCredits").addEventListener("click", function(){
+      setTimeout(function(){
+        var el = document.getElementById("paymentsBody");
+        if(el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 350);
+    });
+    document.getElementById("profileChangePassword").addEventListener("click", function(){
+      closeProfileMenu();
+      openChangePassword();
+    });
     document.getElementById("logoutBtn").addEventListener("click", async function(){
+      closeProfileMenu();
       try{ await api("/api/auth/logout", { method: "POST", body: {} }); }catch(e){}
       state.user = null; renderNav(); toast("Logged out. See you soon.");
       location.hash = "#/"; render();
     });
   } else {
+    state.profileOpen = false;
     right.innerHTML =
       '<button type="button" class="btn btn-ghost btn-sm" id="navLoginBtn">Log in</button>' +
       '<button type="button" class="btn btn-primary btn-sm" id="navSignupBtn">Sign up</button>';
@@ -1313,6 +1419,9 @@ function renderNav(){
     a.classList.toggle("active", !!active);
   });
 }
+document.addEventListener("click", function(ev){
+  if(state.profileOpen && !ev.target.closest(".profile-wrap")) closeProfileMenu();
+});
 function updateCredits(n){
   if(state.user && typeof n === "number"){ state.user.credits = n; renderNav(); }
 }
@@ -1374,7 +1483,7 @@ function guideHTML(){
     /* Step 1 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">1</div><div>' +
       '<h3>Sign up</h3>' +
-      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦7,500 for 500 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. Then <b>save the recovery code</b> shown after verification: with the email reset code, it is your way back in if you forget your password.</p>' +
+      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦7,500 for 500 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. If you forget your password, reset it with a 6-digit code sent to your email, or change it anytime from your profile menu.</p>' +
       '<div class="guide-actions">' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
@@ -1551,7 +1660,7 @@ function landingHTML(){
     '<div class="faq">' +
       "<details><summary>How do credits work?</summary><p>1 credit covers 1,000 total tokens (your prompt plus the model's reply), with a minimum of 1 credit per successful request. A short chat reply usually costs 1 credit. If a request fails on our side, you are not charged, and your balance never goes negative.</p></details>" +
       "<details><summary>Is streaming supported?</summary><p>Yes. Send <code>stream: true</code> and the reply arrives as Server-Sent Events (<code>chat.completion.chunk</code>), word by word, ending with <code>data: [DONE]</code> — the same shape as OpenAI streaming. Add <code>stream_options: { include_usage: true }</code> to get a final usage chunk. Errors still come back as normal JSON before the stream starts, and you are charged once, only on success.</p></details>" +
-      "<details><summary>What if I forget my password?</summary><p>Tap <b>Forgot password?</b> on the log-in screen. We can email you a 6-digit reset code, or you can use the <b>recovery code</b> shown once after you verified your email. Save that recovery code somewhere safe, and generate a fresh one in your console after using it (each code works once). Temporary/disposable email addresses can't sign up, and new accounts verify their email with a 6-digit code before buying credits or generating keys.</p></details>" +
+      "<details><summary>What if I forget my password?</summary><p>Tap <b>Forgot password?</b> on the log-in screen and we email you a 6-digit reset code. Already logged in? Open your profile menu (top right) and choose <b>Change password</b>. Temporary/disposable email addresses can't sign up, and new accounts verify their email with a 6-digit code before buying credits or generating keys.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
       "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — by bank transfer from your console. Packs are 500 credits ($5), 1,000 credits ($10), and 5,000 credits ($50), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
@@ -1667,10 +1776,10 @@ async function renderConsole(){
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
       (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦7,500 for 500 credits) and pay by bank transfer before making API calls.</div>' : "") +
-      '<div id="paymentsBody"></div><div id="recoveryBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
+      '<div id="paymentsBody"></div><div id="accountBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
     loadPayments();
-    renderRecoveryCard();
+    renderAccountCard();
     loadAdminPayments();
   }catch(e){
     document.getElementById("consoleBody").innerHTML =
@@ -1678,53 +1787,18 @@ async function renderConsole(){
   }
 }
 
-/* recovery code card (console) */
-function renderRecoveryCard(){
-  var body = document.getElementById("recoveryBody");
+/* account card (console): profile basics + change password */
+function renderAccountCard(){
+  var body = document.getElementById("accountBody");
   if(!body || !state.user) return;
-  var has = state.user.has_recovery_code;
+  var verified = state.user.email_verified !== false;
   body.innerHTML =
-    '<div class="panel" id="recoveryPanel"><h2>Recovery code</h2>' +
-    '<p class="panel-sub">Forgot-password protection. You can reset by email code, and your recovery code is the backup way back into your account. ' +
-    (has
-      ? 'You have a code saved. Generating a new one replaces it immediately, and the old code stops working.'
-      : '<b style="color:var(--text)">You have no recovery code right now.</b> Generate one and save it, so you always have a backup way back in.') +
-    "</p>" +
-    (has ? "" : '<div class="alert warn show">No recovery code on this account — generate one below.</div>') +
-    '<div class="alert error" id="recoveryError" role="alert"></div>' +
-    '<form id="recoveryForm" novalidate><div class="form-row">' +
-      '<div class="field"><label for="recoveryPassword">Confirm your password</label>' +
-      '<input class="input" id="recoveryPassword" type="password" autocomplete="current-password" ' +
-      'autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Your current password"></div>' +
-      '<button type="submit" class="btn btn-primary" id="recoveryGenerateBtn">' +
-      (has ? "Generate a new code" : "Generate recovery code") + "</button>" +
-    "</div></form></div>";
-  document.getElementById("recoveryForm").addEventListener("submit", async function(ev){
-    ev.preventDefault();
-    var btn = document.getElementById("recoveryGenerateBtn");
-    var errBox = document.getElementById("recoveryError");
-    var password = document.getElementById("recoveryPassword").value;
-    errBox.classList.remove("show");
-    if(!password){
-      errBox.textContent = "Enter your current password first.";
-      errBox.classList.add("show"); return;
-    }
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Generating…';
-    try{
-      var data = await api("/api/auth/recovery-code", { method: "POST", body: { password: password } });
-      document.getElementById("recoveryPassword").value = "";
-      if(state.user) state.user.has_recovery_code = true;
-      renderRecoveryCard();
-      showRecoveryCode(data.recovery_code);
-    }catch(e){
-      errBox.textContent = e && e.status === 401 ? "Password is incorrect." : friendlyError(e);
-      errBox.classList.add("show");
-    }finally{
-      btn.disabled = false;
-      btn.textContent = state.user && state.user.has_recovery_code ? "Generate a new code" : "Generate recovery code";
-    }
-  });
+    '<div class="panel" id="accountPanel"><h2>Account</h2>' +
+    '<p class="panel-sub">Signed in as <b style="color:var(--text)">' + esc(state.user.email) + "</b> " +
+    (verified ? '<span class="status ok">Verified</span>' : '<span class="status warn">Unverified</span>') +
+    " &middot; " + fmt(state.user.credits) + " credits. Change your password here or from your profile menu (top right).</p>" +
+    '<button type="button" class="btn btn-ghost" id="consoleChangePasswordBtn">Change password</button></div>';
+  document.getElementById("consoleChangePasswordBtn").addEventListener("click", openChangePassword);
 }
 
 var currentOrder = null;
@@ -2531,10 +2605,10 @@ function closeAuth(){
 function setAuthMode(mode){
   authMode = mode;
   var signup = mode === "signup";
-  var reset = mode === "reset";               // recovery-code reset
-  var resetRequest = mode === "reset-request"; // email me a code
-  var resetEmail = mode === "reset-email";     // email code + new password
-  var anyReset = reset || resetRequest || resetEmail;
+  var resetRequest = mode === "reset-request";   // email me a code
+  var resetEmail = mode === "reset-email";       // email code + new password
+  var resetUnavailable = mode === "reset-unavailable"; // no email provider yet
+  var anyReset = resetRequest || resetEmail || resetUnavailable;
   document.getElementById("tabSignup").classList.toggle("active", signup);
   document.getElementById("tabLogin").classList.toggle("active", !signup);
   document.getElementById("tabSignup").setAttribute("aria-selected", signup ? "true" : "false");
@@ -2543,8 +2617,8 @@ function setAuthMode(mode){
     signup ? "Create your account" : anyReset ? "Reset your password" : "Welcome back";
   document.getElementById("authSub").innerHTML = signup
     ? 'Create your account, then <b style="color:var(--text)">buy credits to start</b> — packs from ₦7,500 for 500 credits.'
-    : reset
-      ? "Enter your email, your one-time recovery code, and a new password."
+    : resetUnavailable
+      ? "Password reset emails aren't available yet. Contact the admin for help getting back into your account, or try again later."
       : resetRequest
         ? "Enter your email and we will send you a 6-digit reset code."
         : resetEmail
@@ -2552,51 +2626,113 @@ function setAuthMode(mode){
           : "Log in to your console, keys, and playground.";
   document.getElementById("authSubmit").textContent =
     signup ? "Create account" : resetRequest ? "Email me a reset code"
-    : anyReset ? "Reset password" : "Log in";
-  document.getElementById("authRecoveryField").style.display = reset || resetEmail ? "" : "none";
-  document.getElementById("authPasswordField").style.display = resetRequest ? "none" : "";
+    : resetEmail ? "Reset password" : "Log in";
+  document.querySelector(".auth-submit-wrap").style.display = resetUnavailable ? "none" : "";
+  document.getElementById("authCodeField").style.display = resetEmail ? "" : "none";
+  document.getElementById("authPasswordField").style.display =
+    resetRequest || resetUnavailable ? "none" : "";
   document.getElementById("forgotRow").style.display = mode === "login" ? "" : "none";
   document.getElementById("backToLoginRow").style.display = anyReset ? "" : "none";
-  document.getElementById("resetChoiceRow").style.display =
-    anyReset && state.emailConfigured ? "" : "none";
-  document.getElementById("emailResetBtn").style.display = reset ? "" : "none";
-  document.getElementById("recoveryResetBtn").style.display = resetRequest || resetEmail ? "" : "none";
-  document.getElementById("authRecoveryLabel").textContent =
-    resetEmail ? "Email reset code" : "Recovery code";
-  var codeInput = document.getElementById("authRecoveryCode");
-  codeInput.placeholder = resetEmail ? "123456" : "DOOM-XXXX-XXXX-XXXX";
-  codeInput.setAttribute("inputmode", resetEmail ? "numeric" : "text");
-  if(resetEmail) codeInput.setAttribute("maxlength", "6"); else codeInput.removeAttribute("maxlength");
-  document.getElementById("authRecoveryHint").textContent = resetEmail
-    ? "The 6-digit code from your email. It expires in 15 minutes."
-    : "The code shown once when you signed up. It works one time only.";
-  document.getElementById("authPasswordLabel").textContent = anyReset ? "New password" : "Password";
+  var codeInput = document.getElementById("authCode");
+  document.getElementById("authPasswordLabel").textContent = resetEmail ? "New password" : "Password";
   var pass = document.getElementById("authPassword");
-  pass.setAttribute("autocomplete", signup || anyReset ? "new-password" : "current-password");
-  pass.placeholder = signup || anyReset ? "At least 8 characters" : "Your password";
+  pass.setAttribute("autocomplete", signup || resetEmail ? "new-password" : "current-password");
+  pass.placeholder = signup || resetEmail ? "At least 8 characters" : "Your password";
   pass.removeAttribute("aria-invalid");
   document.getElementById("authEmail").removeAttribute("aria-invalid");
   codeInput.removeAttribute("aria-invalid");
   document.getElementById("authPassHint").textContent =
-    signup ? "Use at least 8 characters. You'll verify your email and get a recovery code to save next."
-    : anyReset ? "Use at least 8 characters. Your old password stops working right away." : "";
-  document.getElementById("authPassHint").style.display = signup || anyReset ? "" : "none";
-  document.getElementById("authFineprint").innerHTML = reset
-    ? "Lost your recovery code too? Use the email reset code option above if available."
+    signup ? "Use at least 8 characters. Next, you'll verify your email with a 6-digit code."
+    : resetEmail ? "Use at least 8 characters. Your old password stops working right away." : "";
+  document.getElementById("authPassHint").style.display = signup || resetEmail ? "" : "none";
+  document.getElementById("authFineprint").innerHTML = resetUnavailable
+    ? "Reset emails will work once email sending is switched on. If you are locked out now, contact the admin."
     : signup
-      ? 'Use a real email address — temporary emails are blocked. We email you a 6-digit verification code, then show a one-time <b style="color:var(--text)">recovery code</b> to save.'
-      : 'Forgot your password? Use <b style="color:var(--text)">Forgot password?</b> above — reset by email code or recovery code.';
+      ? 'Use a real email address — temporary emails are blocked. We email you a 6-digit verification code to finish signing up.'
+      : 'Forgot your password? Use <b style="color:var(--text)">Forgot password?</b> above and we will email you a reset code.';
   document.getElementById("authError").classList.remove("show");
 }
-function showRecoveryCode(code){
-  document.getElementById("recoveryValue").textContent = code;
-  document.getElementById("recoveryBackdrop").classList.add("open");
+
+/* ---------------- change password (profile menu + console) ---------------- */
+function openChangePassword(){
+  if(!state.user){ openAuth("login"); return; }
+  ["currentPassword","newPassword","confirmPassword"].forEach(function(id){
+    var el = document.getElementById(id);
+    el.value = ""; el.type = "password"; el.removeAttribute("aria-invalid");
+  });
+  document.querySelectorAll("[data-pw-toggle]").forEach(function(btn){
+    btn.textContent = "Show";
+    btn.setAttribute("aria-pressed", "false");
+  });
+  document.getElementById("changePasswordError").classList.remove("show");
+  document.getElementById("changePasswordBackdrop").classList.add("open");
   document.body.classList.add("modal-open");
+  if(window.matchMedia("(min-width: 681px) and (pointer: fine)").matches){
+    setTimeout(function(){ document.getElementById("currentPassword").focus(); }, 60);
+  }
 }
-function closeRecoveryCode(){
-  document.getElementById("recoveryBackdrop").classList.remove("open");
-  document.body.classList.remove("modal-open");
+function closeChangePassword(){
+  document.getElementById("changePasswordBackdrop").classList.remove("open");
+  if(!document.getElementById("authBackdrop").classList.contains("open") &&
+     !document.getElementById("verifyBackdrop").classList.contains("open")){
+    document.body.classList.remove("modal-open");
+  }
 }
+document.querySelectorAll("[data-pw-toggle]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var input = document.getElementById(btn.getAttribute("data-pw-toggle"));
+    if(!input) return;
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "Hide" : "Show";
+    btn.setAttribute("aria-pressed", show ? "true" : "false");
+    input.focus();
+  });
+});
+document.getElementById("changePasswordClose").addEventListener("click", closeChangePassword);
+document.getElementById("changePasswordCancel").addEventListener("click", closeChangePassword);
+document.getElementById("changePasswordBackdrop").addEventListener("click", function(ev){
+  if(ev.target === this) closeChangePassword();
+});
+document.getElementById("changePasswordForm").addEventListener("submit", async function(ev){
+  ev.preventDefault();
+  var current = document.getElementById("currentPassword").value;
+  var next = document.getElementById("newPassword").value;
+  var confirm = document.getElementById("confirmPassword").value;
+  var errBox = document.getElementById("changePasswordError");
+  var btn = document.getElementById("changePasswordSubmit");
+  errBox.classList.remove("show");
+  function fail(msg, fieldId){
+    errBox.textContent = msg; errBox.classList.add("show");
+    ["currentPassword","newPassword","confirmPassword"].forEach(function(id){
+      var el = document.getElementById(id);
+      if(id === fieldId) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+    });
+    errBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if(fieldId) document.getElementById(fieldId).focus({ preventScroll: true });
+  }
+  if(!current) return fail("Enter your current password.", "currentPassword");
+  if(next.length < 8) return fail("New password must be at least 8 characters.", "newPassword");
+  if(next === current) return fail("New password must be different from your current password.", "newPassword");
+  if(confirm !== next) return fail("New passwords don't match. Check both and try again.", "confirmPassword");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Changing password…';
+  try{
+    var data = await api("/api/change-password", {
+      method: "POST", body: { current_password: current, new_password: next }
+    });
+    if(data && data.user) state.user = data.user;
+    closeChangePassword();
+    renderNav();
+    toast("Password changed. Other devices have been logged out.");
+  }catch(e){
+    fail(e && e.status === 401 ? "Current password is incorrect." : friendlyError(e),
+         e && e.status === 401 ? "currentPassword" : null);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = "Change password";
+  }
+});
 document.getElementById("authPassToggle").addEventListener("click", function(){
   var pass = document.getElementById("authPassword");
   var show = pass.type === "password";
@@ -2609,19 +2745,9 @@ document.getElementById("authPassToggle").addEventListener("click", function(){
 document.getElementById("tabSignup").addEventListener("click", function(){ setAuthMode("signup"); });
 document.getElementById("tabLogin").addEventListener("click", function(){ setAuthMode("login"); });
 document.getElementById("forgotBtn").addEventListener("click", function(){
-  setAuthMode(state.emailConfigured ? "reset-request" : "reset");
+  setAuthMode(state.emailConfigured ? "reset-request" : "reset-unavailable");
 });
-document.getElementById("emailResetBtn").addEventListener("click", function(){ setAuthMode("reset-request"); });
-document.getElementById("recoveryResetBtn").addEventListener("click", function(){ setAuthMode("reset"); });
 document.getElementById("backToLoginBtn").addEventListener("click", function(){ setAuthMode("login"); });
-document.getElementById("recoveryClose").addEventListener("click", closeRecoveryCode);
-document.getElementById("recoveryDoneBtn").addEventListener("click", function(){
-  closeRecoveryCode();
-  toast("Recovery code saved. Keep it somewhere safe.");
-});
-document.getElementById("copyRecoveryBtn").addEventListener("click", function(){
-  copyText(document.getElementById("recoveryValue").textContent, "Recovery code copied");
-});
 document.getElementById("authClose").addEventListener("click", closeAuth);
 document.getElementById("authBackdrop").addEventListener("click", function(ev){
   if(ev.target === this) closeAuth();
@@ -2639,7 +2765,8 @@ document.getElementById("copySecretBtn").addEventListener("click", function(){
 document.addEventListener("keydown", function(ev){
   if(ev.key === "Escape"){
     closeAuth();
-    closeRecoveryCode();
+    closeProfileMenu();
+    closeChangePassword();
     document.getElementById("secretBackdrop").classList.remove("open");
   }
 });
@@ -2652,7 +2779,7 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
   errBox.classList.remove("show");
   function fail(msg, fieldId){
     errBox.textContent = msg; errBox.classList.add("show");
-    ["authEmail","authPassword","authRecoveryCode"].forEach(function(id){
+    ["authEmail","authPassword","authCode"].forEach(function(id){
       var el = document.getElementById(id);
       if(id === fieldId) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
     });
@@ -2661,36 +2788,37 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     if(fieldId) document.getElementById(fieldId).focus({ preventScroll: true });
   }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Enter a valid email address.", "authEmail");
-  var recoveryCode = document.getElementById("authRecoveryCode").value.trim();
-  if(authMode === "reset" && !recoveryCode) return fail("Enter your recovery code — it looks like DOOM-XXXX-XXXX-XXXX.", "authRecoveryCode");
-  if(authMode === "reset-email" && !/^\d{6}$/.test(recoveryCode)) return fail("Enter the 6-digit code from your email.", "authRecoveryCode");
-  if(authMode !== "reset-request" && (authMode === "signup" || authMode === "reset" || authMode === "reset-email") && password.length < 8) return fail("Password must be at least 8 characters.", "authPassword");
+  var emailCode = document.getElementById("authCode").value.trim();
+  if(authMode === "reset-email" && !/^\d{6}$/.test(emailCode)) return fail("Enter the 6-digit code from your email.", "authCode");
+  if(authMode !== "reset-request" && (authMode === "signup" || authMode === "reset-email") && password.length < 8) return fail("Password must be at least 8 characters.", "authPassword");
   if(authMode !== "reset-request" && !password) return fail("Enter your password.", "authPassword");
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> ' +
     (authMode === "signup" ? "Creating account…"
      : authMode === "reset-request" ? "Sending code…"
-     : authMode === "reset" || authMode === "reset-email" ? "Resetting password…" : "Logging in…");
+     : authMode === "reset-email" ? "Resetting password…" : "Logging in…");
   try{
     if(authMode === "reset-request"){
-      await api("/api/auth/forgot-password", { method: "POST", body: { email: email } });
+      var forgot = await api("/api/auth/forgot-password", { method: "POST", body: { email: email } });
+      if(forgot && typeof forgot.email_configured === "boolean"){
+        state.emailConfigured = forgot.email_configured;
+        if(!forgot.email_configured){ setAuthMode("reset-unavailable"); return; }
+      }
       setAuthMode("reset-email");
       errBox.textContent = "If an account exists for that email, a 6-digit reset code is on its way. Enter it below with your new password.";
       errBox.classList.add("show");
       return;
     }
-    var data = authMode === "reset"
-      ? await api("/api/auth/reset-password", { method: "POST", body: { email: email, recovery_code: recoveryCode, new_password: password } })
-      : authMode === "reset-email"
-        ? await api("/api/auth/reset-password-email", { method: "POST", body: { email: email, code: recoveryCode, new_password: password } })
-        : await api("/api/auth/" + authMode, { method: "POST", body: { email: email, password: password } });
+    var data = authMode === "reset-email"
+      ? await api("/api/auth/reset-password-email", { method: "POST", body: { email: email, code: emailCode, new_password: password } })
+      : await api("/api/auth/" + authMode, { method: "POST", body: { email: email, password: password } });
     state.user = data.user;
     var pw = document.getElementById("authPassword");
     pw.value = ""; pw.type = "password";
     var pwToggle = document.getElementById("authPassToggle");
     pwToggle.textContent = "Show"; pwToggle.setAttribute("aria-pressed", "false");
     pwToggle.setAttribute("aria-label", "Show password");
-    document.getElementById("authRecoveryCode").value = "";
+    document.getElementById("authCode").value = "";
     if(typeof data.email_configured === "boolean") state.emailConfigured = data.email_configured;
     closeAuth(); renderNav();
     if(data.needs_verification || (state.user && state.user.email_verified === false)){
@@ -2699,12 +2827,9 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     } else if(authMode === "signup"){
       if(location.hash === "#/console"){ render(); }
       else { location.hash = "#/console"; }
-      if(data.recovery_code) showRecoveryCode(data.recovery_code);
-      else toast("Account created — buy credits to start.");
-    } else if(authMode === "reset" || authMode === "reset-email"){
-      toast(authMode === "reset"
-        ? "Password reset. Generate a new recovery code in your console."
-        : "Password reset. Welcome back.");
+      toast("Account created — buy credits to start.");
+    } else if(authMode === "reset-email"){
+      toast("Password reset. Welcome back.");
       if(location.hash === "#/console"){ render(); }
       else { location.hash = "#/console"; }
     } else {
@@ -2714,18 +2839,16 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     }
   }catch(e){
     fail(e && e.status === 401
-           ? (authMode === "reset"
-               ? "That email and recovery code don't match. Check both and try again."
-               : authMode === "reset-email"
-                 ? "That email and code don't match. Check both and try again."
-                 : "Invalid email or password. Check both and try again.")
+           ? (authMode === "reset-email"
+               ? "That email and code don't match. Check both and try again."
+               : "Invalid email or password. Check both and try again.")
            : friendlyError(e),
-         e && e.status === 401 ? (authMode === "reset" || authMode === "reset-email" ? "authRecoveryCode" : "authPassword") : null);
+         e && e.status === 401 ? (authMode === "reset-email" ? "authCode" : "authPassword") : null);
   }finally{
     btn.disabled = false;
     btn.textContent = authMode === "signup" ? "Create account"
       : authMode === "reset-request" ? "Email me a reset code"
-      : authMode === "reset" || authMode === "reset-email" ? "Reset password" : "Log in";
+      : authMode === "reset-email" ? "Reset password" : "Log in";
   }
 });
 
@@ -2745,7 +2868,7 @@ function showVerifyScreen(codeJustSent){
 }
 function hideVerifyScreen(){
   document.getElementById("verifyBackdrop").classList.remove("open");
-  if(!document.getElementById("recoveryBackdrop").classList.contains("open")){
+  if(!document.getElementById("changePasswordBackdrop").classList.contains("open")){
     document.body.classList.remove("modal-open");
   }
 }
@@ -2790,8 +2913,7 @@ document.getElementById("verifyForm").addEventListener("submit", async function(
     hideVerifyScreen();
     renderNav();
     if(location.hash === "#/console"){ render(); } else { location.hash = "#/console"; }
-    if(data.recovery_code) showRecoveryCode(data.recovery_code);
-    else toast("Email verified. Welcome to DoomGPT.");
+    toast("Email verified. Welcome to DoomGPT.");
   }catch(e){
     errBox.textContent = friendlyError(e);
     errBox.classList.add("show");
@@ -2841,6 +2963,7 @@ function parseRoute(){
 }
 function render(){
   state.route = parseRoute();
+  state.profileOpen = false;
   renderNav();
   if(needsVerification()) showVerifyScreen(false); else hideVerifyScreen();
   window.scrollTo(0, 0);
