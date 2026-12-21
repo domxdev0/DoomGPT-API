@@ -415,6 +415,12 @@ input[type=range]{width:100%;accent-color:var(--red-deep);margin-top:10px;height
 .pay-proof .no-proof{width:86px;height:86px;border-radius:13px;border:1px dashed var(--border2);flex:none;
   display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:12px;text-align:center;padding:8px}
 .pay-ai{min-width:0}
+.pay-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.pay-tabs .btn{min-height:48px;flex:1 1 160px;justify-content:center}
+.pay-tabs .btn.active{border-color:var(--red);color:var(--text);box-shadow:inset 0 0 0 1px var(--red)}
+.pay-tabs .btn[disabled]{opacity:.45}
+.wallet-address{font-family:var(--mono);overflow-wrap:anywhere;word-break:break-all;background:rgba(255,255,255,.04);border:1px solid var(--border2);border-radius:10px;padding:10px 12px;margin:8px 0;display:block}
+.tx-hash{font-family:var(--mono);overflow-wrap:anywhere;word-break:break-all}
 .pay-ai .ai-detail{color:var(--muted);font-size:13.5px;margin-top:9px;overflow-wrap:anywhere;line-height:1.55}
 
 /* ---------- responsive ---------- */
@@ -1135,7 +1141,7 @@ function friendlyError(e){
       "DISPOSABLE_EMAIL","INVALID_EMAIL_DOMAIN","EMAIL_NOT_VERIFIED"].indexOf(e.code) >= 0)
     return e.message;
   if(e && e.status === 401) return "Your session has expired. Please log in again.";
-  if(e && e.status === 402) return "You're out of credits. Buy more credits by bank transfer in your console.";
+  if(e && e.status === 402) return "You're out of credits. Buy more credits by bank transfer or USDT in your console.";
   if(e && e.status === 429) return "Rate limit reached (20 requests per minute). Wait a few seconds and try again.";
   return (e && e.message) || "Something went wrong. Please try again.";
 }
@@ -1435,7 +1441,7 @@ function footerHTML(){
       '<a class="logo" href="#/"><span class="logo-mark" aria-hidden="true">&gt;_</span><span>DoomGPT</span><span class="api-tag">API</span></a>' +
       '<nav><a href="#/how-to-use">How to use</a><a href="#/docs">Docs</a><a href="#/pricing">Pricing</a><a href="#/playground">Playground</a><a href="#/console">Console</a><a href="#/keys">API keys</a><a href="#/app">DoomGPT App</a></nav>' +
     "</div>" +
-    '<p class="footer-note">DoomGPT API is a text-AI developer platform. Pricing is in USD. New accounts start at 0 credits — buy a credit pack by bank transfer from your console to start calling the API. Credits are added after payment confirmation.</p>' +
+    '<p class="footer-note">DoomGPT API is a text-AI developer platform. Pricing is in USD. New accounts start at 0 credits — buy a credit pack by bank transfer (Nigeria) or USDT (worldwide) from your console to start calling the API. Credits are added after payment confirmation.</p>' +
     "</div></footer>";
 }
 
@@ -1485,7 +1491,7 @@ function guideHTML(){
     /* Step 1 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">1</div><div>' +
       '<h3>Sign up</h3>' +
-      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦150 for 10 credits, paid by bank transfer. API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. If you forget your password, reset it with a 6-digit code sent to your email, or change it anytime from your profile menu.</p>' +
+      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦150 / 0.10 USDT for 10 credits, paid by bank transfer (Nigeria) or USDT (worldwide). API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. If you forget your password, reset it with a 6-digit code sent to your email, or change it anytime from your profile menu.</p>' +
       '<div class="guide-actions">' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
@@ -1531,7 +1537,7 @@ function guideHTML(){
     /* Step 5 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">5</div><div>' +
       '<h3>Check your credits and models</h3>' +
-      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. A 500-credit pack covers roughly 500,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Credits cost $0.01 each (packs from 10 credits / ₦150), paid by bank transfer from your console.</p>' +
+      '<p>Credits are simple: <b>1 credit = 1,000 total tokens</b> (prompt + reply), with a minimum of 1 credit per successful request. A 500-credit pack covers roughly 500,000 tokens. You are charged <b>only when a request succeeds</b> — errors cost nothing, and your balance never goes below zero. Credits cost $0.01 each (packs from 10 credits / ₦150 / 0.10 USDT), paid by bank transfer or USDT from your console.</p>' +
       '<p style="margin-top:16px"><b style="color:var(--text)">Check your balance</b> with <code>GET /v1/usage</code>:</p>' +
     '</div></div>' +
     snippetHTML("guideUsageCode", usageExample) +
@@ -1546,7 +1552,7 @@ function guideHTML(){
     '</div></div>' +
     '<div class="table-scroll" style="margin-top:20px"><table class="guide-table"><thead><tr><th>Status</th><th>What it means</th><th>What to do</th></tr></thead><tbody>' +
       '<tr><td class="mono">401</td><td>Invalid, missing, or revoked API key.</td><td>Check the <code>Authorization: Bearer sk-doom-…</code> header, or generate a new key.</td></tr>' +
-      '<tr><td class="mono">402</td><td>You are out of credits.</td><td>Top up by bank transfer in your console. Check your balance with <code>GET /v1/usage</code>.</td></tr>' +
+      '<tr><td class="mono">402</td><td>You are out of credits.</td><td>Top up by bank transfer or USDT in your console. Check your balance with <code>GET /v1/usage</code>.</td></tr>' +
       '<tr><td class="mono">429</td><td>Too many requests — over 20 per minute for this key.</td><td>Wait a minute, then try again. Slow down loops in your code.</td></tr>' +
       '<tr><td class="mono">400</td><td>Bad request: wrong model name, missing messages, or an invalid field type.</td><td>Compare your request with the Step 3 example and read the error message.</td></tr>' +
       '<tr><td class="mono">502</td><td>The model could not answer this time. <b>You are not charged.</b></td><td>Wait a few seconds and retry the same request.</td></tr>' +
@@ -1637,44 +1643,44 @@ function landingHTML(){
         '<div class="price-big">₦150 <small>/ 10 credits</small></div>' +
         '<ul class="check-list"><li>~10,000 tokens</li><li>Try the API cheap</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li></ul>' +
         (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
           : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
       "</div>" +
       '<div class="card"><div class="model-name">Basic</div>' +
         '<div class="price-big">₦750 <small>/ 50 credits</small></div>' +
         '<ul class="check-list"><li>~50,000 tokens</li><li>For testing your app</li><li>Credits charged only on success</li></ul>' +
         (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
           : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
       "</div>" +
       '<div class="card featured"><div class="model-name">Starter <span class="badge">Start here</span></div>' +
         '<div class="price-big">₦1,500 <small>/ 100 credits</small></div>' +
         '<ul class="check-list"><li>~100,000 tokens</li><li>Both models: doomgpt-1 and doomgpt-1-mini</li><li>Up to 10 active API keys</li><li>Playground and usage console</li><li>20 requests/minute per key</li></ul>' +
         (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
           : '<button type="button" class="btn btn-primary" id="pricingSignupBtn">Sign up to buy credits</button>') +
       "</div>" +
       '<div class="card"><div class="model-name">Growth</div>' +
         '<div class="price-big">₦7,500 <small>/ 500 credits</small></div>' +
         '<ul class="check-list"><li>~500,000 tokens</li><li>Same rate for both models</li><li>Balance never goes negative</li></ul>' +
         (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
           : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
       "</div>" +
       '<div class="card"><div class="model-name">Pro</div>' +
         '<div class="price-big">₦15,000 <small>/ 1,000 credits</small></div>' +
-        '<ul class="check-list"><li>~1M tokens</li><li>For growing apps</li><li>Top up anytime by bank transfer</li></ul>' +
+        '<ul class="check-list"><li>~1M tokens</li><li>For growing apps</li><li>Top up anytime by bank transfer or USDT</li></ul>' +
         (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
           : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to buy credits</button>') +
       "</div>" +
       '<div class="card"><div class="model-name">Scale</div>' +
         '<div class="price-big">₦75,000 <small>/ 5,000 credits</small></div>' +
         '<ul class="check-list"><li>~5M tokens</li><li>For production apps</li><li>Upload your receipt for faster AI confirmation</li></ul>' +
         (state.user
-          ? '<a class="btn btn-primary" href="#/console">Buy credits — bank transfer</a>'
+          ? '<a class="btn btn-primary" href="#/console">Buy credits</a>'
           : '<button type="button" class="btn btn-primary" id="pricingBuyBtn">Sign up to buy credits</button>') +
-        '<p class="soon-note">Pay by bank transfer from your console. New accounts start at 0 credits — buy a pack before your first API call.</p>' +
+        '<p class="soon-note">Pay by bank transfer (Nigeria) or USDT (worldwide) from your console. New accounts start at 0 credits — buy a pack before your first API call.</p>' +
       "</div>" +
 "</div></div></section>" +
 
@@ -1686,7 +1692,7 @@ function landingHTML(){
       "<details><summary>What if I forget my password?</summary><p>Tap <b>Forgot password?</b> on the log-in screen and we email you a 6-digit reset code. Already logged in? Open your profile menu (top right) and choose <b>Change password</b>. Temporary/disposable email addresses can't sign up, and new accounts verify their email with a 6-digit code before buying credits or generating keys.</p></details>" +
       "<details><summary>What are the rate limits?</summary><p>20 requests per minute per API key. Beyond that you get a <code>429</code> response — back off for a few seconds and retry. Other caps: <code>max_tokens</code> up to 2,048, up to 50 messages per request, and temperature from 0 to 2.</p></details>" +
       "<details><summary>How should I store my API key?</summary><p>Your full key (<code>sk-doom-…</code>) is shown exactly once when you generate it — we only store a hash. Keep it in an environment variable or secrets manager, never in client-side code or a public repo. If a key leaks, revoke it in the console and generate a new one.</p></details>" +
-      "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — by bank transfer from your console. Packs start small: 10 credits (₦150), 50 credits (₦750), and 100 credits (₦1,500), up to 500 credits (₦7,500), 1,000 credits (₦15,000), and 5,000 credits (₦75,000), with the naira amount shown before you pay. Put your order reference as the transfer narration, submit your sender details, and upload your transfer screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
+      "<details><summary>How do I buy credits?</summary><p>New accounts start at 0 credits, so buy a pack before your first API call — from your console — by bank transfer in Nigeria or by USDT from anywhere in the world. Packs start small: 10 credits (₦150 / 0.10 USDT), 50 credits (₦750 / 0.50 USDT), and 100 credits (₦1,500 / 1 USDT), up to 500, 1,000, and 5,000 credits, with the exact amount shown before you pay. For bank transfer, put your order reference as the narration and submit your sender details. For USDT, send the exact amount on the network shown, then submit your transaction hash. Either way, upload your payment screenshot for faster AI confirmation (credits can be added automatically when it matches).</p></details>" +
       "<details><summary>Is the API OpenAI-compatible?</summary><p>Yes, for chat completions. <code>POST /v1/chat/completions</code> accepts the familiar <code>model</code> + <code>messages</code> shape and returns <code>choices[0].message.content</code> with a <code>usage</code> block, so existing client code needs only a new base URL, key, and model name.</p></details>" +
     "</div></div></section>" +
 
@@ -1793,12 +1799,12 @@ async function renderConsole(){
     document.getElementById("consoleBody").innerHTML =
       '<div class="stat-grid">' +
         '<div class="stat hero-stat"><div class="label">Credits remaining</div><div class="value" id="consoleCredits">' + fmt(u.credits) +
-          '</div><div class="hint">≈ ' + fmt(u.credits * 1000) + ' tokens · top up by bank transfer below</div></div>' +
+          '</div><div class="hint">≈ ' + fmt(u.credits * 1000) + ' tokens · top up by bank transfer or USDT below</div></div>' +
         '<div class="stat"><div class="label">Total requests</div><div class="value">' + fmt(u.total_requests) + '</div><div class="hint">API + playground</div></div>' +
         '<div class="stat"><div class="label">Total tokens</div><div class="value">' + fmt(u.total_tokens) + '</div><div class="hint">Prompt + completion</div></div>' +
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
-      (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦150 for 10 credits) and pay by bank transfer before making API calls.</div>' : "") +
+      (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦150 for 10 credits) and pay by bank transfer or USDT before making API calls.</div>' : "") +
       '<div id="paymentsBody"></div><div id="accountBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
     loadPayments();
@@ -1866,53 +1872,147 @@ function showProofImage(src){
   document.body.appendChild(wrap);
   wrap.addEventListener("click", function(ev){ if(ev.target === wrap || ev.target.id === "proofClose") wrap.remove(); });
 }
+var payMethod = "bank";
+var paymentsCache = null;
+function orderAmountLabel(o){
+  return o.method === "usdt"
+    ? Number(o.amount_usdt != null ? o.amount_usdt : o.amount_usd).toFixed(2) + " USDT"
+    : fmtNgn(o.amount_ngn) + " ($" + Number(o.amount_usd).toFixed(2) + ")";
+}
 async function loadPayments(){
   var body = document.getElementById("paymentsBody");
   if(!body) return;
   try{
-    var data = await api("/api/payments/orders");
-    var packs = (data.packs || []).map(function(pk){
-      return '<button type="button" class="btn btn-ghost" data-pack="' + pk.credits + '">' +
-        fmt(pk.credits) + " credits — $" + Number(pk.amount_usd).toFixed(2) + " (" + fmtNgn(pk.amount_ngn) + ")</button>";
-    }).join(" ");
-    var orders = data.orders || [];
-    if(!currentOrder){
-      currentOrder = orders.find(function(o){ return o.status === "pending" || o.status === "submitted"; }) || null;
-    }
-    var rows = orders.map(function(o){
-      return "<tr><td class=\"mono\">" + esc(o.reference) + "</td><td>" + fmt(o.pack_credits) + " credits</td>" +
-        "<td>" + fmtNgn(o.amount_ngn) + " ($" + o.amount_usd + ")</td><td>" + orderBadge(o.status) + "</td>" +
-        "<td>" + esc(fmtDate(o.created_at)) + "</td></tr>";
-    }).join("");
-    body.innerHTML =
-      '<div class="panel"><h2>Buy credits — bank transfer</h2>' +
-      '<p class="panel-sub">Pick a pack, transfer the naira amount to the account shown, use your order reference as the narration, then submit your sender details and upload your transfer screenshot for faster AI confirmation.</p>' +
-      (data.payments_configured ? "" : '<div class="alert error show">Bank-transfer payments are not configured yet — please check back soon.</div>') +
-      '<div class="pack-grid">' + packs + "</div>" +
-      '<div id="orderDetail"></div>' +
-      (rows ? '<h3 style="margin:18px 0 10px">Your payment orders</h3><div class="table-scroll"><table><thead><tr><th>Reference</th><th>Pack</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
-      "</div>";
-    body.querySelectorAll("[data-pack]").forEach(function(btn){
-      btn.addEventListener("click", async function(){
-        btn.disabled = true;
-        try{
-          var res = await api("/api/payments/orders", { method: "POST", body: { credits: Number(btn.getAttribute("data-pack")) } });
-          currentOrder = res.order;
-          toast("Order created — transfer using reference " + currentOrder.reference);
-          await loadPayments();
-        }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
-      });
-    });
-    renderOrderDetail();
+    paymentsCache = await api("/api/payments/orders");
+    renderPayments();
   }catch(e){
-    body.innerHTML = '<div class="panel"><h2>Buy credits — bank transfer</h2><div class="alert error show">' + esc(friendlyError(e)) + "</div></div>";
+    body.innerHTML = '<div class="panel"><h2>Buy credits</h2><div class="alert error show">' + esc(friendlyError(e)) + "</div></div>";
   }
+}
+function renderPayments(){
+  var body = document.getElementById("paymentsBody");
+  var data = paymentsCache;
+  if(!body || !data) return;
+  var bankOk = data.bank_configured != null ? data.bank_configured : data.payments_configured;
+  var usdtOk = !!data.usdt_configured;
+  if(payMethod === "usdt" && !usdtOk) payMethod = "bank";
+  if(payMethod === "bank" && !bankOk && usdtOk) payMethod = "usdt";
+  var packs = (data.packs || []).map(function(pk){
+    var label = payMethod === "usdt"
+      ? fmt(pk.credits) + " credits — " + Number(pk.amount_usdt != null ? pk.amount_usdt : pk.amount_usd).toFixed(2) + " USDT"
+      : fmt(pk.credits) + " credits — $" + Number(pk.amount_usd).toFixed(2) + " (" + fmtNgn(pk.amount_ngn) + ")";
+    return '<button type="button" class="btn btn-ghost" data-pack="' + pk.credits + '">' + label + "</button>";
+  }).join(" ");
+  var orders = data.orders || [];
+  if(!currentOrder){
+    currentOrder = orders.find(function(o){ return o.status === "pending" || o.status === "submitted"; }) || null;
+  }
+  var rows = orders.map(function(o){
+    return "<tr><td class=\"mono\">" + esc(o.reference) + "</td><td>" + (o.method === "usdt" ? "USDT" : "Bank") + "</td><td>" + fmt(o.pack_credits) + " credits</td>" +
+      "<td>" + esc(orderAmountLabel(o)) + "</td><td>" + orderBadge(o.status) + "</td>" +
+      "<td>" + esc(fmtDate(o.created_at)) + "</td></tr>";
+  }).join("");
+  body.innerHTML =
+    '<div class="panel"><h2>Buy credits</h2>' +
+    '<div class="pay-tabs" role="tablist" aria-label="Payment method">' +
+    '<button type="button" role="tab" class="btn btn-ghost' + (payMethod === "bank" ? " active" : "") + '" data-pay-method="bank" aria-selected="' + (payMethod === "bank") + '"' + (bankOk ? "" : " disabled") + '>Bank transfer (₦)</button>' +
+    '<button type="button" role="tab" class="btn btn-ghost' + (payMethod === "usdt" ? " active" : "") + '" data-pay-method="usdt" aria-selected="' + (payMethod === "usdt") + '"' + (usdtOk ? "" : " disabled") + '>USDT ($)' + (usdtOk ? "" : " — coming soon") + "</button></div>" +
+    (payMethod === "usdt"
+      ? '<p class="panel-sub">Pay from anywhere in the world with USDT' + (data.usdt_network ? " on the <b>" + esc(data.usdt_network) + "</b> network" : "") + '. Pick a pack, send the exact USDT amount to the wallet shown, then submit your transaction hash and screenshot for faster AI confirmation.</p>'
+      : '<p class="panel-sub">Pick a pack, transfer the naira amount to the account shown, use your order reference as the narration, then submit your sender details and upload your transfer screenshot for faster AI confirmation.</p>') +
+    (payMethod === "bank" && !bankOk ? '<div class="alert error show">Bank-transfer payments are not configured yet — please check back soon.</div>' : "") +
+    (payMethod === "usdt" && !usdtOk ? '<div class="alert error show">USDT payments are coming soon — please pay by bank transfer for now.</div>' : "") +
+    '<div class="pack-grid">' + packs + "</div>" +
+    '<div id="orderDetail"></div>' +
+    (rows ? '<h3 style="margin:18px 0 10px">Your payment orders</h3><div class="table-scroll"><table><thead><tr><th>Reference</th><th>Method</th><th>Pack</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
+    "</div>";
+  body.querySelectorAll("[data-pay-method]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      if(btn.disabled) return;
+      payMethod = btn.getAttribute("data-pay-method");
+      renderPayments();
+    });
+  });
+  body.querySelectorAll("[data-pack]").forEach(function(btn){
+    btn.addEventListener("click", async function(){
+      btn.disabled = true;
+      try{
+        var res = await api("/api/payments/orders", { method: "POST", body: { credits: Number(btn.getAttribute("data-pack")), method: payMethod } });
+        currentOrder = res.order;
+        toast(payMethod === "usdt"
+          ? "Order created — send the exact USDT amount shown"
+          : "Order created — transfer using reference " + currentOrder.reference);
+        await loadPayments();
+      }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
+    });
+  });
+  renderOrderDetail();
+}
+function renderUsdtOrderDetail(el, o){
+  var usdt = o.usdt || {};
+  var amount = Number(usdt.amount_usdt != null ? usdt.amount_usdt : (o.amount_usdt != null ? o.amount_usdt : o.amount_usd)).toFixed(2);
+  el.innerHTML =
+    '<div class="alert info show"><b style="color:var(--text)">Send exactly ' + amount + " USDT for " + fmt(o.pack_credits) + ' credits</b><br>' +
+    "Network: <b>" + esc(usdt.network || "") + "</b> only<br>" +
+    'Wallet address:<span class="wallet-address" id="usdtWalletAddress">' + esc(usdt.address || "") + "</span>" +
+    '<button type="button" class="btn btn-ghost btn-sm" id="copyUsdtAddress">Copy wallet address</button><br>' +
+    "Order reference: <b class=\"mono\">" + esc(o.reference) + "</b><br>" +
+    "<b>Warning:</b> send the exact amount on the " + esc(usdt.network || "correct") +
+    " network only. Sending on the wrong network or the wrong amount can lose your funds.</div>" +
+    (o.status === "submitted"
+      ? '<p style="color:var(--muted)">Thanks — ' + (o.ai_status === "verified" ? "AI verified your screenshot; final confirmation is quick." : "we are confirming your USDT payment.") + ' Your credits will appear here once approved.</p><p>' + aiBadge(o) + (o.ai_detail ? ' <span style="color:var(--muted)">' + esc(o.ai_detail) + "</span>" : "") + "</p>"
+      : '<form id="paymentSubmitForm"><div class="form-row">' +
+        '<div class="field"><label for="txHash">Transaction hash (optional)</label><input class="input mono" id="txHash" maxlength="200" placeholder="Paste the tx hash from your wallet"></div>' +
+        '<div class="field"><label for="senderWallet">Your sending wallet (optional)</label><input class="input mono" id="senderWallet" maxlength="200" placeholder="Wallet address you sent from"></div>' +
+        '<div class="field"><label for="proofFile">Payment screenshot (faster AI confirmation)</label><input class="input" id="proofFile" type="file" accept="image/png,image/jpeg,image/webp"><p style="color:var(--muted);margin:6px 0 0">Make sure the USDT amount and destination wallet address are visible. Screenshots that do not match are deleted.</p></div>' +
+        '<button type="submit" class="btn btn-primary" id="paymentSubmitBtn">I have sent USDT</button></div></form>');
+  var copyBtn = document.getElementById("copyUsdtAddress");
+  if(copyBtn) copyBtn.addEventListener("click", async function(){
+    var address = usdt.address || "";
+    try{
+      await navigator.clipboard.writeText(address);
+      toast("Wallet address copied");
+    }catch(e){
+      var node = document.getElementById("usdtWalletAddress");
+      if(node && window.getSelection){
+        var range = document.createRange();
+        range.selectNodeContents(node);
+        var sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(range);
+      }
+      toast("Copy the highlighted wallet address");
+    }
+  });
+  var form = document.getElementById("paymentSubmitForm");
+  if(form) form.addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var btn = document.getElementById("paymentSubmitBtn");
+    btn.disabled = true; btn.textContent = "Submitting…";
+    try{
+      var payload = {
+        tx_hash: document.getElementById("txHash").value.trim(),
+        sender_wallet: document.getElementById("senderWallet").value.trim()
+      };
+      var proofInput = document.getElementById("proofFile");
+      if(proofInput && proofInput.files && proofInput.files[0]){
+        btn.textContent = "Checking screenshot with AI…";
+        payload.proof_image = await compressProofImage(proofInput.files[0]);
+      }
+      var res = await api("/api/payments/orders/" + encodeURIComponent(o.id) + "/submit", { method: "POST", body: payload });
+      currentOrder = res.order;
+      toast(res.order.status === "approved" ? "AI verified — credits added!" : "Submitted — we will confirm your USDT payment.");
+      if(res.order.status === "approved") currentOrder = null;
+      await loadPayments();
+      loadAdminPayments();
+    }catch(e){ toast(friendlyError(e)); btn.disabled = false; btn.textContent = "I have sent USDT"; }
+  });
 }
 function renderOrderDetail(){
   var el = document.getElementById("orderDetail");
   if(!el) return;
   var o = currentOrder;
   if(!o || (o.status !== "pending" && o.status !== "submitted")){ el.innerHTML = ""; return; }
+  if(o.method === "usdt") return renderUsdtOrderDetail(el, o);
   var bank = o.bank || {};
   el.innerHTML =
     '<div class="alert info show"><b style="color:var(--text)">Transfer ' + fmtNgn(o.amount_ngn) + " for " + fmt(o.pack_credits) + ' credits</b><br>' +
@@ -2005,7 +2105,7 @@ function renderAdminUsers(totals){
       adminMeta("Requests", fmt(u.api_requests)) +
       adminMeta("Tokens", fmt(u.total_tokens)) +
       adminMeta("Purchased", fmt(u.total_credits_purchased) + ' <small>credits</small>') +
-      adminMeta("Paid total", fmtNgn(u.total_paid_ngn) + (u.payments_count ? ' <small>· ' + fmt(u.payments_count) + (u.payments_count === 1 ? " payment" : " payments") + "</small>" : "")) +
+      adminMeta("Paid total", fmtNgn(u.total_paid_ngn) + (u.total_paid_usdt ? " + " + Number(u.total_paid_usdt).toFixed(2) + " USDT" : "") + (u.payments_count ? ' <small>· ' + fmt(u.payments_count) + (u.payments_count === 1 ? " payment" : " payments") + "</small>" : "")) +
       adminMeta("Last API use", esc(u.last_api_used_at ? fmtDate(u.last_api_used_at) : "Never"), "date") +
       adminMeta("Last payment", esc(u.last_payment_at ? fmtDate(u.last_payment_at) : "Never"), "date") +
       adminMeta("Joined", esc(fmtDate(u.created_at)), "date") +
@@ -2022,7 +2122,7 @@ function renderAdminUsers(totals){
     adminStatCard("Total users", fmt(totals.total_users)) +
     adminStatCard("Paid", fmt(totals.paid_users)) +
     adminStatCard("Free", fmt(totals.free_users)) +
-    adminStatCard("Revenue", fmtNgn(totals.revenue_ngn), true) +
+    adminStatCard("Revenue", fmtNgn(totals.revenue_ngn) + (totals.revenue_usdt ? " + " + Number(totals.revenue_usdt).toFixed(2) + " USDT" : ""), true) +
     adminStatCard("Credits used", fmt(totals.total_credits_used)) +
     adminStatCard("API requests", fmt(totals.total_api_requests)) +
     adminStatCard("API keys", fmt(totals.total_api_keys)) +
@@ -2110,28 +2210,44 @@ async function loadAdminPayments(){
       var proof = o.proof_image
         ? '<img alt="Transfer screenshot — tap to enlarge" title="Tap to enlarge" data-proof="' + esc(o.id) + '" src="' + o.proof_image + '">'
         : '<div class="no-proof">' + (proofDeleted ? "Screenshot deleted" : "No screenshot") + "</div>";
+      var isUsdt = o.method === "usdt";
+      var explorer = "";
+      if(isUsdt && o.tx_hash){
+        var net = String((o.usdt && o.usdt.network) || o.network || "").toUpperCase();
+        var base = net === "TRC20" ? "https://tronscan.org/#/transaction/"
+          : net === "BEP20" ? "https://bscscan.com/tx/"
+          : net === "ERC20" ? "https://etherscan.io/tx/" : "";
+        explorer = base
+          ? ' <a href="' + base + encodeURIComponent(o.tx_hash) + '" target="_blank" rel="noopener noreferrer" style="color:var(--text);text-decoration:underline">View on explorer</a>'
+          : "";
+      }
       return '<article class="admin-card">' +
         '<div class="pay-top"><div style="min-width:0"><div class="pay-ref">' + esc(o.reference) + "</div>" +
         '<div class="pay-buyer">' + esc(o.user_email || "") + "</div>" +
-        '<div class="admin-badges">' + orderBadge(o.status) + aiBadge(o) + "</div></div>" +
-        '<div class="pay-amount"><div class="n">' + fmtNgn(o.amount_ngn) + '</div><div class="l">' + fmt(o.pack_credits) + " credits</div></div></div>" +
+        '<div class="admin-badges">' + orderBadge(o.status) + aiBadge(o) +
+        '<span class="status grey">' + (isUsdt ? "USDT" : "Bank transfer") + "</span></div></div>" +
+        '<div class="pay-amount"><div class="n">' + esc(orderAmountLabel(o)) + '</div><div class="l">' + fmt(o.pack_credits) + " credits</div></div></div>" +
         '<dl class="admin-meta">' +
-        adminMeta("Sender", esc(o.sender_name || "—")) +
-        adminMeta("Bank", esc(o.sender_bank || "—")) +
-        adminMeta("Ref", esc(o.transfer_reference || "—")) +
+        (isUsdt
+          ? adminMeta("Tx hash", o.tx_hash ? '<span class="tx-hash">' + esc(o.tx_hash) + "</span>" + explorer : "—") +
+            adminMeta("Sender wallet", o.sender_wallet ? '<span class="tx-hash">' + esc(o.sender_wallet) + "</span>" : "—") +
+            adminMeta("Network", esc((o.usdt && o.usdt.network) || o.network || "—"))
+          : adminMeta("Sender", esc(o.sender_name || "—")) +
+            adminMeta("Bank", esc(o.sender_bank || "—")) +
+            adminMeta("Ref", esc(o.transfer_reference || "—"))) +
         "</dl>" +
         '<div class="pay-proof">' + proof +
         '<div class="pay-ai">' + aiBadge(o) +
         (o.ai_detail ? '<p class="ai-detail">' + esc(o.ai_detail) + "</p>"
-                     : '<p class="ai-detail">' + (o.proof_image ? "Tap the screenshot to view it full size." : "No screenshot uploaded — match the sender details against your bank alert.") + "</p>") +
+                     : '<p class="ai-detail">' + (o.proof_image ? "Tap the screenshot to view it full size." : (isUsdt ? "No screenshot uploaded — check the tx hash on-chain before approving." : "No screenshot uploaded — match the sender details against your bank alert.")) + "</p>") +
         "</div></div>" + actions + "</article>";
     }).join("");
     body.innerHTML = '<div class="panel admin-panel">' +
-      '<div class="admin-head"><div><h2>Admin — bank-transfer payments</h2>' +
-      '<p class="panel-sub">AI checks each screenshot against amount and recipient name (masked account numbers are OK). A name + amount match auto-approves. Rejected screenshots (AI mismatch/unreadable, or your Reject) are deleted. Use Re-check AI on a stuck order, or check against your bank alert and approve manually.</p></div>' +
+      '<div class="admin-head"><div><h2>Admin — payments</h2>' +
+      '<p class="panel-sub">Bank transfer (NGN) and USDT orders. AI checks each screenshot: bank — amount + recipient name auto-approves; USDT — exact amount + receiving wallet auto-approves. Rejected screenshots (AI mismatch/unreadable, or your Reject) are deleted. Use Re-check AI on a stuck order, or verify manually (bank alert / tx hash on-chain) and approve.</p></div>' +
       '<span class="admin-count">' + fmt(pendingCount) + " awaiting decision</span></div>" +
       (cards ? '<div class="admin-cards">' + cards + "</div>"
-             : '<div class="admin-empty"><b>No payment orders yet</b>When a user buys credits by bank transfer, their order appears here.</div>') + "</div>";
+             : '<div class="admin-empty"><b>No payment orders yet</b>When a user buys credits by bank transfer or USDT, their order appears here.</div>') + "</div>";
     body.querySelectorAll("[data-proof]").forEach(function(img){
       img.addEventListener("click", function(){ showProofImage(img.src); });
     });
@@ -2189,7 +2305,7 @@ async function renderKeys(firstKeyPrompt){
       '<button type="submit" class="btn btn-primary" id="generateKeyBtn">Generate key</button></form>' +
       '<p class="hint" style="color:var(--muted);font-size:13.5px;margin-top:14px">The full secret (<span class="mono">sk-doom-…</span>) is shown once. Maximum 10 active keys per account.</p></div>'
     : '<div class="panel" id="buyCreditsFirst"><h2>Buy credits before generating an API key</h2>' +
-      '<p class="panel-sub">API keys are available after your first payment. Buy a credit pack by bank transfer, then come back here to generate your key.</p>' +
+      '<p class="panel-sub">API keys are available after your first payment. Buy a credit pack by bank transfer or USDT, then come back here to generate your key.</p>' +
       '<a class="btn btn-primary" href="#/console">Buy credits</a></div>';
   app.innerHTML = '<div class="wrap page">' + subnavHTML("/keys") +
     '<div class="page-head"><div><h1>API keys</h1><p class="sub">Keys authenticate your app with a Bearer token. You can have up to 10 active keys.</p></div></div>' +
@@ -2579,14 +2695,14 @@ function renderDocs(){
       '<div class="table-scroll"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th></tr></thead><tbody>' +
       "<tr><td class=\"mono\">400</td><td class=\"mono\">invalid_request</td><td>Validation failed — check model, messages, temperature, and max_tokens.</td></tr>" +
       "<tr><td class=\"mono\">401</td><td class=\"mono\">invalid_api_key</td><td>Missing, unknown, or revoked key.</td></tr>" +
-      "<tr><td class=\"mono\">402</td><td class=\"mono\">insufficient_credits</td><td>Your balance is 0. Top up by bank transfer in your console.</td></tr>" +
+      "<tr><td class=\"mono\">402</td><td class=\"mono\">insufficient_credits</td><td>Your balance is 0. Top up by bank transfer or USDT in your console.</td></tr>" +
       "<tr><td class=\"mono\">429</td><td class=\"mono\">rate_limit_exceeded</td><td>Over 20 requests/minute for this key. Back off and retry.</td></tr>" +
       "<tr><td class=\"mono\">502</td><td class=\"mono\">upstream_error</td><td>The model provider failed. You are not charged — retry shortly.</td></tr>" +
       "</tbody></table></div>" +
 
       '<h2 id="doc-limits">Limits &amp; credits</h2>' +
       "<ul>" +
-      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts start at 0 credits. Credits are $0.01 each (packs: 10 credits ₦150 · 50 credits ₦750 · 100 credits ₦1,500 · 500 credits ₦7,500 · 1,000 credits ₦15,000 · 5,000 credits ₦75,000), bought by bank transfer in the console.</li>" +
+      "<li><b style=\"color:var(--text)\">Credits:</b> 1 credit = 1,000 total tokens (prompt + completion), minimum 1 credit per successful request. New accounts start at 0 credits. Credits are $0.01 each (packs: 10 credits ₦150 · 50 credits ₦750 · 100 credits ₦1,500 · 500 credits ₦7,500 · 1,000 credits ₦15,000 · 5,000 credits ₦75,000), bought by bank transfer (Nigeria) or USDT (worldwide) in the console.</li>" +
       "<li><b style=\"color:var(--text)\">Charging:</b> only successful requests are charged. Upstream failures cost nothing, and your balance never goes negative.</li>" +
       "<li><b style=\"color:var(--text)\">Rate limit:</b> 20 requests per minute per API key (429 beyond that).</li>" +
       "<li><b style=\"color:var(--text)\">Request caps:</b> max_tokens default 512, max 2,048 · up to 50 messages · up to 32,000 total message characters · temperature 0–2 (accepted for OpenAI compatibility; effect varies by model).</li>" +

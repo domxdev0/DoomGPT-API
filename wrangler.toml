@@ -59,5 +59,10 @@ UPSTREAM_BASE_URL = "https://doomapi.2gpt.workers.dev"
 # PAYMENTS_NOT_CONFIGURED. NGN_PER_USD converts the USD pack price
 # ($5/$10/$50) to the naira transfer amount. ADMIN_EMAIL is the signed-in
 # account that can approve/reject orders in the console.
+# USDT crypto payments (worldwide): USDT_ADDRESS (receiving wallet) and
+# USDT_NETWORK (e.g. TRC20 or BEP20) must also be encrypted Secrets, set
+# the same way. Until both exist, the USDT option shows as coming soon
+# and USDT order creation returns 503 USDT_NOT_CONFIGURED; bank transfer
+# keeps working. Never put the wallet address in this file or in code.
 NGN_PER_USD = "1500"
 ADMIN_EMAIL = "domxdev0@gmail.com"

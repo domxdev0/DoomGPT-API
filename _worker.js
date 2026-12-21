@@ -309,6 +309,10 @@ function ensureSchema(db) {
           sender_name TEXT,
           sender_bank TEXT,
           transfer_reference TEXT,
+          method TEXT,
+          currency TEXT,
+          tx_hash TEXT,
+          sender_wallet TEXT,
           proof_image TEXT,
           ai_status TEXT,
           ai_detail TEXT,
@@ -324,16 +328,21 @@ function ensureSchema(db) {
       try {
         const { results } = await db.prepare("PRAGMA table_info(payment_orders)").all();
         const cols = new Set((results || []).map((r) => r.name));
-        for (const col of ["proof_image", "ai_status", "ai_detail"]) {
+        for (const col of ["proof_image", "ai_status", "ai_detail", "method", "currency", "tx_hash", "sender_wallet"]) {
           if (!cols.has(col)) {
             await db.prepare(`ALTER TABLE payment_orders ADD COLUMN ${col} TEXT`).run();
           }
         }
       } catch {
-        for (const col of ["proof_image", "ai_status", "ai_detail"]) {
+        for (const col of ["proof_image", "ai_status", "ai_detail", "method", "currency", "tx_hash", "sender_wallet"]) {
           try { await db.prepare(`ALTER TABLE payment_orders ADD COLUMN ${col} TEXT`).run(); } catch { /* already exists */ }
         }
       }
+      // Orders created before USDT checkout existed are bank transfer / NGN.
+      try {
+        await db.prepare("UPDATE payment_orders SET method = 'bank' WHERE method IS NULL OR method = ''").run();
+        await db.prepare("UPDATE payment_orders SET currency = 'ngn' WHERE currency IS NULL OR currency = ''").run();
+      } catch { /* columns race: another isolate migrated first */ }
       // Migration for admin account actions (ban / subscription).
       const userCols = [
         ["banned_at", "INTEGER"],
@@ -1868,7 +1877,7 @@ async function handleDeleteKey(request, env, keyId) {
 }
 
 // ---------------------------------------------------------------------------
-// Bank-transfer payments (manual confirmation by admin)
+// Payments: OPay bank transfer (NGN) + USDT crypto (manual/AI confirmation)
 // ---------------------------------------------------------------------------
 
 const CREDIT_PACKS = { 10: 10, 50: 50, 100: 100, 500: 500, 1000: 1000, 5000: 5000 }; // credits -> USD cents ($0.01/credit)
@@ -1883,23 +1892,41 @@ function bankDetails(env) {
   return bank.bank_name && bank.account_number ? bank : null;
 }
 
+// USDT receiving wallet. Both secrets must be set (Cloudflare Pages
+// encrypted secrets, never committed): USDT_ADDRESS is the wallet
+// address buyers send to, USDT_NETWORK its chain (e.g. TRC20, BEP20).
+// Until both exist the USDT option stays disabled — bank transfer is
+// unaffected.
+function usdtDetails(env) {
+  const address = String(env.USDT_ADDRESS || "").trim();
+  const network = String(env.USDT_NETWORK || "").trim();
+  return address && network ? { address, network } : null;
+}
+
 function ngnPerUsd(env) {
   const n = Number(env.NGN_PER_USD);
   return Number.isFinite(n) && n > 0 ? n : 1500;
 }
 
 function publicOrder(row, env, { includeBank = false, userEmail = null, includeProof = false } = {}) {
+  const method = row.method === "usdt" ? "usdt" : "bank";
   const order = {
     id: row.id,
     reference: row.reference,
+    method,
+    currency: row.currency || (method === "usdt" ? "usdt" : "ngn"),
     pack_credits: row.pack_credits,
     amount_usd_cents: row.amount_usd_cents,
     amount_usd: row.amount_usd_cents / 100,
+    amount_usdt: row.amount_usd_cents / 100,
     amount_ngn: row.amount_ngn,
     status: row.status,
     sender_name: row.sender_name ?? null,
     sender_bank: row.sender_bank ?? null,
     transfer_reference: row.transfer_reference ?? null,
+    tx_hash: row.tx_hash ?? null,
+    sender_wallet: row.sender_wallet ?? null,
+    network: method === "usdt" && usdtDetails(env) ? usdtDetails(env).network : null,
     created_at: row.created_at,
     submitted_at: row.submitted_at ?? null,
     decided_at: row.decided_at ?? null,
@@ -1910,11 +1937,24 @@ function publicOrder(row, env, { includeBank = false, userEmail = null, includeP
   if (includeProof) order.proof_image = row.proof_image ?? null;
   if (userEmail) order.user_email = userEmail;
   if (includeBank) {
-    order.bank = bankDetails(env);
-    order.instructions =
-      `Transfer NGN ${row.amount_ngn.toLocaleString("en-NG")} to the account above and use ` +
-      `${row.reference} as the transfer narration/reference. Then submit your sender details ` +
-      `here so we can confirm manually and add ${row.pack_credits} credits.`;
+    if (method === "usdt") {
+      const usdt = usdtDetails(env);
+      order.usdt = usdt
+        ? { address: usdt.address, network: usdt.network, amount_usdt: row.amount_usd_cents / 100 }
+        : null;
+      order.instructions = usdt
+        ? `Send exactly ${(row.amount_usd_cents / 100).toFixed(2)} USDT on the ${usdt.network} network only ` +
+          `to the wallet address above. Wrong network or wrong amount can lose your funds. ` +
+          `Then submit your transaction hash and screenshot here (reference ${row.reference}) ` +
+          `so we can confirm and add ${row.pack_credits} credits.`
+        : "USDT payments are not configured yet — please use bank transfer.";
+    } else {
+      order.bank = bankDetails(env);
+      order.instructions =
+        `Transfer NGN ${row.amount_ngn.toLocaleString("en-NG")} to the account above and use ` +
+        `${row.reference} as the transfer narration/reference. Then submit your sender details ` +
+        `here so we can confirm manually and add ${row.pack_credits} credits.`;
+    }
   }
   return order;
 }
@@ -1935,7 +1975,19 @@ async function handleCreatePaymentOrder(request, env) {
   if (!Number.isInteger(credits) || !(credits in CREDIT_PACKS)) {
     throw new HttpError(400, "Choose a credit pack: 10, 50, 100, 500, 1000, or 5000 credits.", "INVALID_PACK");
   }
-  if (!bankDetails(env)) {
+  const method = body.method === undefined || body.method === null || body.method === ""
+    ? "bank" : String(body.method).toLowerCase();
+  if (method !== "bank" && method !== "usdt") {
+    throw new HttpError(400, "Choose a payment method: bank transfer or USDT.", "INVALID_METHOD");
+  }
+  if (method === "usdt" && !usdtDetails(env)) {
+    throw new HttpError(
+      503,
+      "USDT payments are coming soon — please pay by bank transfer for now.",
+      "USDT_NOT_CONFIGURED"
+    );
+  }
+  if (method === "bank" && !bankDetails(env)) {
     throw new HttpError(
       503,
       "Bank-transfer payments are not configured yet. Please try again later.",
@@ -1953,10 +2005,11 @@ async function handleCreatePaymentOrder(request, env) {
       await db
         .prepare(
           `INSERT INTO payment_orders
-             (id, user_id, reference, pack_credits, amount_usd_cents, amount_ngn, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`
+             (id, user_id, reference, pack_credits, amount_usd_cents, amount_ngn, status, method, currency, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
         )
-        .bind(id, user.id, reference, credits, amountUsdCents, amountNgn, now)
+        .bind(id, user.id, reference, credits, amountUsdCents, amountNgn, method,
+          method === "usdt" ? "usdt" : "ngn", now)
         .run();
       const row = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(id).first();
       return jsonResponse(201, { order: publicOrder(row, env, { includeBank: true }) });
@@ -1978,9 +2031,13 @@ async function handleListPaymentOrders(request, env) {
     packs: Object.entries(CREDIT_PACKS).map(([credits, cents]) => ({
       credits: Number(credits),
       amount_usd: cents / 100,
+      amount_usdt: cents / 100,
       amount_ngn: Math.round((cents / 100) * ngnPerUsd(env)),
     })),
     payments_configured: !!bankDetails(env),
+    bank_configured: !!bankDetails(env),
+    usdt_configured: !!usdtDetails(env),
+    usdt_network: usdtDetails(env) ? usdtDetails(env).network : null,
   });
 }
 
@@ -2271,12 +2328,263 @@ function parseTranscription(text, env, order, senderName) {
   return out;
 }
 
+
+// --- USDT screenshot verification -------------------------------------------
+// Same style as bank transfer: auto-approve only when the AI reads the
+// exact USDT amount AND our receiving wallet address (full, or a
+// truncated head…tail form as wallet apps display it) with no failure
+// shown. Anything else stays for the admin. The address comes from the
+// USDT_ADDRESS secret, never hardcoded.
+
+function parseUsdtAmount(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return v > 0 ? v : null;
+  if (typeof v === "string") {
+    const n = Number(v.replace(/[^0-9.]/g, ""));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return null;
+}
+
+function normalizeWallet(v) {
+  return String(v ?? "").replace(/\s+/g, "");
+}
+
+// Wallet match tolerant of truncation: full address (case-insensitive —
+// EVM checksums vary in case), a head…tail / head...tail / head***tail
+// display whose visible ends line up (>= 4 chars each), or a long
+// prefix/suffix (>= 8 chars) of the expected address.
+function walletMatches(readValues, expected) {
+  const exp = normalizeWallet(expected);
+  if (!exp) return false;
+  const expLower = exp.toLowerCase();
+  for (const raw of readValues) {
+    if (raw === null || raw === undefined || raw === "") continue;
+    const text = normalizeWallet(raw);
+    if (!text) continue;
+    if (text.toLowerCase() === expLower) return true;
+    const parts = text.split(/(?:\.{2,}|…|\*{2,})/).filter(Boolean);
+    if (parts.length >= 2) {
+      const head = parts[0].toLowerCase();
+      const tail = parts[parts.length - 1].toLowerCase();
+      if (head.length >= 4 && tail.length >= 4 &&
+          expLower.startsWith(head) && expLower.endsWith(tail)) return true;
+      continue;
+    }
+    const lower = text.toLowerCase();
+    if (lower.length >= 8 && lower.length < expLower.length &&
+        (expLower.startsWith(lower) || expLower.endsWith(lower))) return true;
+  }
+  return false;
+}
+
+function hasUsdtKeyField(parsed) {
+  if (!parsed) return false;
+  if (parseUsdtAmount(parsed.amount_usdt ?? parsed.amount) !== null) return true;
+  for (const key of ["recipient_wallet", "wallet_address", "to_address", "tx_hash", "transaction_hash"]) {
+    if (String(parsed[key] ?? "").trim()) return true;
+  }
+  return false;
+}
+
+// Pull USDT fields out of an OCR transcription of a wallet screenshot.
+function parseUsdtTranscription(text, env, order) {
+  const out = {};
+  if (typeof text !== "string" || !text.trim()) return out;
+  const expected = normalizeWallet(env.USDT_ADDRESS);
+  const expectedAmount = order.amount_usd_cents / 100;
+
+  const candidates = [];
+  const amountPatterns = [
+    /([0-9][0-9,]*(?:\.[0-9]+)?)\s*USDT/gi,
+    /USDT\s*([0-9][0-9,]*(?:\.[0-9]+)?)/gi,
+    /(?:amount|sent|transfer(?:red)?|paid|total)\b[^\d$]{0,30}?\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/gi,
+  ];
+  for (const pattern of amountPatterns) {
+    for (const match of text.matchAll(pattern)) {
+      const value = parseUsdtAmount(String(match[1]).replace(/,/g, ""));
+      if (value !== null && value <= 100000) candidates.push(value);
+    }
+  }
+  if (candidates.length) {
+    out.amount_usdt = candidates.find((c) => Math.round(c * 100) === order.amount_usd_cents) ?? candidates[0];
+  } else if (new RegExp(`(?<![0-9.])${expectedAmount.toFixed(2).replace(".", "\\.")}(?![0-9])`).test(text)) {
+    out.amount_usdt = expectedAmount;
+  }
+
+  // Recipient wallet: exact expected address in the text, else a
+  // truncated head…tail token, else a labelled address-like token.
+  const compact = text.replace(/\s+/g, "");
+  if (expected && compact.toLowerCase().includes(expected.toLowerCase())) {
+    out.recipient_wallet = expected;
+  } else {
+    const truncated = text.match(/[A-Za-z0-9]{4,}(?:\.{2,}|…|\*{2,})[A-Za-z0-9]{4,}/);
+    if (truncated) {
+      out.recipient_wallet = truncated[0];
+    } else {
+      const labelled = text.match(/(?:to|recipient|wallet(?:\s*address)?|address)\s*[:\-]?\s*([A-Za-z0-9]{20,})/i);
+      if (labelled) out.recipient_wallet = labelled[1];
+    }
+  }
+
+  const tx = text.match(/\b(?:0x)?[a-fA-F0-9]{64}\b/);
+  if (tx) out.tx_hash = tx[0];
+  const network = String(env.USDT_NETWORK ?? "").trim();
+  if (network && new RegExp(network.replace(/[^a-z0-9]/gi, ""), "i").test(text.replace(/[^a-z0-9]/gi, ""))) {
+    out.network = network;
+  }
+  if (/\b(failed|declined|reversed|unsuccessful|rejected)\b/i.test(text)) out.success = false;
+  else if (/\b(successful|success|completed|complete|confirmed|sent successfully)\b/i.test(text)) out.success = true;
+  return out;
+}
+
+async function verifyUsdtProofWithAi(env, order, proofImage) {
+  const network = String(env.USDT_NETWORK ?? "").trim();
+  const prompt =
+    "This is a crypto wallet screenshot of a USDT transfer" +
+    (network ? ` (expected network: ${network})` : "") +
+    ". Extract the transfer details and reply with ONLY a JSON object, no other text: " +
+    '{"amount_usdt": number or null, "recipient_wallet": string or null, ' +
+    '"sender_wallet": string or null, "tx_hash": string or null, ' +
+    '"network": string or null, "date": string or null, "success": boolean}. ' +
+    "amount_usdt is the USDT amount sent. recipient_wallet is the destination wallet address " +
+    "exactly as shown, including any truncation characters (for example TAbc1234...wxyz7890), " +
+    "or null if not shown. tx_hash is the transaction hash/ID if shown. " +
+    "success is true only if the screenshot shows a successful/completed/confirmed transfer.";
+  const b64 = proofImage.split(",")[1] || "";
+  let imageBytes = null;
+  try {
+    const bin = atob(b64);
+    imageBytes = Array.from(bin, (c) => c.charCodeAt(0));
+  } catch { /* base64 formats below still work */ }
+  const attempts = [
+    { model: VISION_MODELS[0], label: "llama-3.2-11b-vision",
+      input: { image: b64, prompt, max_tokens: 1024 },
+      agreeInput: { prompt: "agree" } },
+    { model: VISION_MODELS[0], label: "llama-3.2-11b-vision",
+      input: { image: b64, messages: [{ role: "user", content: prompt }], max_tokens: 1024 },
+      agreeInput: { prompt: "agree" } },
+    { model: VISION_MODELS[1], label: "llama-4-scout",
+      input: { messages: [{ role: "user", content: [
+        { type: "text", text: prompt },
+        { type: "image_url", image_url: { url: proofImage } },
+      ] }], max_tokens: 1024 },
+      agreeInput: { messages: [{ role: "user", content: "agree" }] } },
+    { model: VISION_MODELS[2], label: "llava-1.5-7b",
+      input: { image: imageBytes, prompt, max_tokens: 1024 },
+      agreeInput: { prompt: "agree" } },
+  ];
+  let parsed = null;
+  let parsedModel = null;
+  let fallbackParsed = null;
+  let freeText = null;
+  let anyResponse = false;
+  let lastErrorCategory = null;
+  for (const attempt of attempts) {
+    if (attempt.input.image === null || attempt.input.image === "") continue;
+    try {
+      const result = await runVisionAttempt(env, attempt);
+      const text = aiResponseText(result);
+      if (text) anyResponse = true;
+      const candidate = extractJsonObject(text);
+      if (candidate && hasUsdtKeyField(candidate)) {
+        parsed = candidate;
+        parsedModel = attempt.label;
+        break;
+      }
+      if (candidate && !fallbackParsed) fallbackParsed = candidate;
+      if (!candidate && text && text.trim().length > 20 && !freeText) freeText = text;
+    } catch (err) {
+      lastErrorCategory = aiErrorCategory(err);
+    }
+  }
+  if (!parsed) parsed = fallbackParsed;
+
+  const amountOf = (p) => (p ? parseUsdtAmount(p.amount_usdt ?? p.amount) : null);
+  const walletOf = (p) => (p ? (p.recipient_wallet ?? p.wallet_address ?? p.to_address) : null);
+  const needsSupplement = () => {
+    if (!parsed || !hasUsdtKeyField(parsed)) return true;
+    const amt = amountOf(parsed);
+    if (amt !== null && Math.round(amt * 100) !== order.amount_usd_cents) return false;
+    return amt === null || !walletMatches([walletOf(parsed)], env.USDT_ADDRESS);
+  };
+  if (needsSupplement()) {
+    let ocrFields = freeText ? parseUsdtTranscription(freeText, env, order) : null;
+    if (!hasUsdtKeyField(ocrFields)) {
+      const ocrPrompt =
+        "Transcribe ALL text in this crypto wallet screenshot exactly as shown, line by line. " +
+        "Preserve amounts, wallet addresses (including any truncation characters), " +
+        "transaction hashes, network names and dates. Output only the transcribed text.";
+      try {
+        const result = await runVisionAttempt(env, {
+          model: VISION_MODELS[0],
+          input: { image: b64, prompt: ocrPrompt, max_tokens: 1024 },
+          agreeInput: { prompt: "agree" },
+        });
+        const text = aiResponseText(result);
+        if (text) anyResponse = true;
+        ocrFields = parseUsdtTranscription(text, env, order);
+      } catch (err) {
+        lastErrorCategory = aiErrorCategory(err);
+      }
+    }
+    if (hasUsdtKeyField(ocrFields)) {
+      if (!parsed) parsed = {};
+      if (mergeParsed(parsed, ocrFields)) {
+        parsedModel = parsedModel ? `${parsedModel}+OCR` : "llama-3.2-11b-vision OCR";
+      }
+    }
+  }
+  if (!parsed) {
+    return anyResponse
+      ? { ai_status: "unreadable", ai_detail: "AI could not read the screenshot — admin to confirm manually.", autoApprove: false }
+      : { ai_status: "unavailable",
+          ai_detail: `AI check unavailable (${lastErrorCategory || "model error"}) — admin to confirm manually.`,
+          autoApprove: false };
+  }
+  const amount = amountOf(parsed);
+  const walletRead = walletOf(parsed);
+  const amountMatch = amount !== null && Math.round(amount * 100) === order.amount_usd_cents;
+  const walletMatch = walletMatches([walletRead], env.USDT_ADDRESS);
+  const successRaw = parsed.success;
+  const successOk = !(successRaw === false ||
+    (typeof successRaw === "string" && /^(false|failed|pending|declined)$/i.test(successRaw.trim())));
+  const txRead = String(parsed.tx_hash ?? parsed.transaction_hash ?? "").trim();
+  const read = `AI read amount ${amount === null ? "?" : amount.toFixed(2) + " USDT"}` +
+    `, wallet ${walletRead ? "…" + normalizeWallet(walletRead).slice(-6) : "?"}` +
+    `${txRead ? ", tx …" + txRead.slice(-8) : ""}` +
+    `${parsed.network ? ", network " + String(parsed.network).slice(0, 20) : ""}` +
+    `${parsedModel ? ` (via ${parsedModel})` : ""}.`;
+  if (amountMatch && walletMatch && successOk) {
+    return {
+      ai_status: "verified",
+      ai_detail: read + " Amount and wallet address match — auto-approved by AI.",
+      autoApprove: true,
+    };
+  }
+  if (amountMatch && successOk && !walletRead) {
+    return {
+      ai_status: "verified",
+      ai_detail: read + " Amount matches; wallet address not visible — admin to approve.",
+      autoApprove: false,
+    };
+  }
+  if (amount === null && !walletRead) {
+    return { ai_status: "unreadable", ai_detail: read + " Key fields missing — admin to confirm manually.", autoApprove: false };
+  }
+  const problems = [];
+  if (!amountMatch) problems.push(`amount does not match ${(order.amount_usd_cents / 100).toFixed(2)} USDT`);
+  if (!walletMatch) problems.push("recipient wallet does not match");
+  if (!successOk) problems.push("screenshot does not show success");
+  return { ai_status: "mismatch", ai_detail: read + " Mismatch: " + problems.join("; ") + ".", autoApprove: false };
+}
+
 // Ask a vision model to read the transfer screenshot. Returns
 // { ai_status, ai_detail, autoApprove } — never throws.
 async function verifyProofWithAi(env, order, proofImage, senderName) {
   if (!env.AI || typeof env.AI.run !== "function") {
     return { ai_status: "unavailable", ai_detail: "AI check unavailable (no AI binding) — admin to confirm manually.", autoApprove: false };
   }
+  if (order.method === "usdt") return verifyUsdtProofWithAi(env, order, proofImage);
   const prompt =
     "This is a bank transfer receipt screenshot (often from OPay or another Nigerian bank app). " +
     "Extract the transfer details and reply with ONLY a JSON object, no other text: " +
@@ -2489,9 +2797,6 @@ async function handleSubmitPaymentOrder(request, env, orderId) {
   const db = env.DB;
   const user = await requireVerifiedUser(request, env);
   const body = await readJsonBody(request, 2_400_000);
-  const senderName = cleanField(body.sender_name, "Sender name");
-  const senderBank = cleanField(body.sender_bank, "Sender bank");
-  const transferReference = cleanField(body.transfer_reference, "Transfer reference");
   const proofImage = validateProofImage(body.proof_image);
   const row = await db
     .prepare("SELECT * FROM payment_orders WHERE id = ? AND user_id = ?")
@@ -2501,15 +2806,39 @@ async function handleSubmitPaymentOrder(request, env, orderId) {
   if (row.status === "approved" || row.status === "rejected") {
     throw new HttpError(409, `This order has already been ${row.status}.`, "ORDER_DECIDED");
   }
-  await db
-    .prepare(
-      `UPDATE payment_orders
-       SET status = 'submitted', sender_name = ?, sender_bank = ?, transfer_reference = ?,
-           proof_image = COALESCE(?, proof_image), submitted_at = ?
-       WHERE id = ? AND user_id = ? AND status IN ('pending', 'submitted')`
-    )
-    .bind(senderName, senderBank, transferReference, proofImage, Date.now(), orderId, user.id)
-    .run();
+  const optionalField = (value, max = 200) =>
+    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+  let senderName = null;
+  if (row.method === "usdt") {
+    // Tx hash / sender wallet are optional; the screenshot drives AI
+    // confirmation, and the admin can verify the tx hash on-chain.
+    const txHash = optionalField(body.tx_hash ?? body.transfer_reference);
+    const senderWallet = optionalField(body.sender_wallet);
+    await db
+      .prepare(
+        `UPDATE payment_orders
+         SET status = 'submitted', tx_hash = COALESCE(?, tx_hash),
+             transfer_reference = COALESCE(?, transfer_reference),
+             sender_wallet = COALESCE(?, sender_wallet),
+             proof_image = COALESCE(?, proof_image), submitted_at = ?
+         WHERE id = ? AND user_id = ? AND status IN ('pending', 'submitted')`
+      )
+      .bind(txHash, txHash, senderWallet, proofImage, Date.now(), orderId, user.id)
+      .run();
+  } else {
+    senderName = cleanField(body.sender_name, "Sender name");
+    const senderBank = cleanField(body.sender_bank, "Sender bank");
+    const transferReference = cleanField(body.transfer_reference, "Transfer reference");
+    await db
+      .prepare(
+        `UPDATE payment_orders
+         SET status = 'submitted', sender_name = ?, sender_bank = ?, transfer_reference = ?,
+             proof_image = COALESCE(?, proof_image), submitted_at = ?
+         WHERE id = ? AND user_id = ? AND status IN ('pending', 'submitted')`
+      )
+      .bind(senderName, senderBank, transferReference, proofImage, Date.now(), orderId, user.id)
+      .run();
+  }
   let updated = await db.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(orderId).first();
   if (proofImage && updated && updated.status === "submitted") {
     // AI confirmation must never fail the submit.
@@ -2614,7 +2943,8 @@ async function handleAdminListUsers(request, env) {
     .prepare(
       `SELECT u.id, u.email, u.credits, u.created_at, u.banned_at, u.subscription_status, u.subscription_credits, u.subscribed_at,
               COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.pack_credits ELSE 0 END), 0) AS total_credits_purchased,
-              COALESCE(SUM(CASE WHEN o.status = 'approved' THEN o.amount_ngn ELSE 0 END), 0) AS total_paid_ngn,
+              COALESCE(SUM(CASE WHEN o.status = 'approved' AND (o.method IS NULL OR o.method <> 'usdt') THEN o.amount_ngn ELSE 0 END), 0) AS total_paid_ngn,
+              COALESCE(SUM(CASE WHEN o.status = 'approved' AND o.method = 'usdt' THEN o.amount_usd_cents ELSE 0 END), 0) AS total_paid_usdt_cents,
               COUNT(CASE WHEN o.status = 'approved' THEN 1 END) AS payments_count,
               MAX(CASE WHEN o.status = 'approved' THEN COALESCE(o.decided_at, o.created_at) END) AS last_payment_at,
               COALESCE((SELECT SUM(l.credits_charged) FROM usage_log l WHERE l.user_id = u.id), 0) AS credits_used,
@@ -2636,6 +2966,7 @@ async function handleAdminListUsers(request, env) {
     created_at: r.created_at,
     total_credits_purchased: r.total_credits_purchased || 0,
     total_paid_ngn: r.total_paid_ngn || 0,
+    total_paid_usdt: (r.total_paid_usdt_cents || 0) / 100,
     payments_count: r.payments_count || 0,
     last_payment_at: r.last_payment_at ?? null,
     banned: r.banned_at != null,
@@ -2659,6 +2990,7 @@ async function handleAdminListUsers(request, env) {
       paid_users: users.filter((u) => u.paid).length,
       free_users: users.filter((u) => !u.paid).length,
       revenue_ngn: users.reduce((sum, u) => sum + u.total_paid_ngn, 0),
+      revenue_usdt: users.reduce((sum, u) => sum + u.total_paid_usdt, 0),
       total_credits_used: users.reduce((sum, u) => sum + u.credits_used, 0),
       total_api_requests: users.reduce((sum, u) => sum + u.api_requests, 0),
       total_api_keys: users.reduce((sum, u) => sum + u.api_keys_total, 0),

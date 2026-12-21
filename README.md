@@ -41,10 +41,11 @@ sign-up. Text-based AI only — no image or voice endpoints.
   minimum 1 credit per successful request; charged only on success
   (upstream failure/timeout = no charge); balance never negative;
   402 when out of credits. Paid pricing: $0.01/credit
-  ($10 per 1,000 credits / 1M tokens). Credit packs (bank transfer):
-  10 credits ₦150 · 50 credits ₦750 · 100 credits ₦1,500 ·
-  500 credits ₦7,500 · 1,000 credits ₦15,000 · 5,000 credits ₦75,000
-  (₦15/credit at NGN_PER_USD=1500).
+  ($10 per 1,000 credits / 1M tokens). Credit packs: 10 / 50 / 100 /
+  500 / 1,000 / 5,000 credits, paid by bank transfer in Nigeria
+  (₦150 / ₦750 / ₦1,500 / ₦7,500 / ₦15,000 / ₦75,000 at
+  NGN_PER_USD=1500) or by USDT worldwide
+  (0.10 / 0.50 / 1 / 5 / 10 / 50 USDT — same USD price).
 - **Limits** — 20 requests/minute per API key; max 50 messages; max
   32,000 message chars; `max_tokens` default 512, max 2,048;
   temperature 0–2 (accepted/validated; effect depends on the upstream
@@ -70,6 +71,14 @@ credits remain the gate.
   Cloudflare Pages secrets, never in code/`wrangler.toml`. Until one is
   set, signup auto-verifies and `/api/health` reports
   `email_configured:false`.
+- `USDT_ADDRESS` + `USDT_NETWORK` (e.g. `TRC20`, `BEP20`) — **secrets**
+  enabling USDT checkout (Cloudflare Pages secrets, never in
+  code/`wrangler.toml`). Until both are set, the console shows USDT as
+  coming soon and USDT order creation returns 503
+  `USDT_NOT_CONFIGURED`; bank transfer is unaffected. Buyers send the
+  exact USDT amount on that network, then submit tx hash (optional)
+  and/or a screenshot; AI auto-approves when amount + receiving wallet
+  match, otherwise the admin confirms manually.
 - `UPSTREAM_API_KEY` — optional **secret** (Cloudflare dashboard or
   `wrangler pages secret put UPSTREAM_API_KEY`); sent as Bearer auth when
   set. **Important:** the upstream is currently unauthenticated and
