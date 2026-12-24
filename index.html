@@ -403,6 +403,21 @@ input[type=range]{width:100%;accent-color:var(--red-deep);margin-top:10px;height
 .admin-actions .btn[disabled]{opacity:.4}
 .admin-empty{text-align:center;padding:48px 22px;color:var(--muted);border:1px dashed var(--border2);border-radius:15px;line-height:1.65}
 .admin-empty b{color:var(--text);display:block;font-size:16.5px;margin-bottom:6px}
+/* admin home: two big plain buttons, one panel open at a time */
+.admin-nav-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-big-btn{display:block;width:100%;min-height:84px;text-align:left;cursor:pointer;
+  background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border2);
+  border-radius:16px;padding:20px 22px;color:var(--body);font-family:var(--sans);
+  transition:border-color .15s,background .15s,transform .15s}
+.admin-big-btn:hover{border-color:var(--red);transform:translateY(-2px)}
+.admin-big-btn.active{border-color:var(--red);background:linear-gradient(160deg,rgba(229,9,20,.20),var(--panel) 65%);
+  box-shadow:inset 0 0 0 1px var(--red),0 8px 24px rgba(229,9,20,.25)}
+.admin-big-btn .ab-title{display:block;color:var(--text);font-size:21px;font-weight:820;letter-spacing:-.02em;line-height:1.25}
+.admin-big-btn .ab-count{display:block;color:#ffb3b3;font-size:15.5px;font-weight:750;margin-top:5px;line-height:1.4}
+.admin-big-btn .ab-desc{display:block;color:var(--muted);font-size:14.5px;line-height:1.55;margin-top:7px}
+.admin-pay-filter{margin-bottom:18px}
+.admin-pay-filter button{min-height:48px;font-size:15px;padding:10px 22px}
+#adminNavPanel,#adminUsersBody,#adminPaymentsBody{scroll-margin-top:96px}
 .pay-top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .pay-ref{font-family:var(--mono);color:#ffb3b3;font-weight:750;font-size:15px;overflow-wrap:anywhere}
 .pay-buyer{color:var(--text);font-weight:700;font-size:15.5px;overflow-wrap:anywhere;margin-top:4px}
@@ -944,6 +959,12 @@ body.modal-open{overflow:hidden}
   .admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
   .admin-actions .btn{min-height:48px;width:100%}
   .admin-actions .grow{grid-column:span 2}
+  .admin-nav-grid{grid-template-columns:minmax(0,1fr);gap:11px}
+  .admin-big-btn{min-height:76px;padding:18px}
+  .admin-big-btn .ab-title{font-size:20px}
+  .admin-pay-filter{display:flex;width:100%}
+  .admin-pay-filter button{flex:1;min-height:52px}
+  #adminNavPanel,#adminUsersBody,#adminPaymentsBody{scroll-margin-top:132px}
   .pay-proof{gap:13px}
 
   /* auth: full-screen sheet, sticky submit above keyboard/home bar */
@@ -1829,6 +1850,8 @@ function loadingHTML(title){
 
 /* console */
 async function renderConsole(){
+  adminOpenPanel = null;
+  adminPaymentsFilter = "waiting";
   if(!state.user){
     app.innerHTML = guestGateHTML("Your console is waiting",
       "Sign up to generate your first API key for free, buy credits, and see your balance and usage. New accounts start at 0 credits — buy a pack before your first API call.");
@@ -1863,8 +1886,9 @@ async function renderConsole(){
         '<div class="stat"><div class="label">Total tokens</div><div class="value">' + fmt(u.total_tokens) + '</div><div class="hint">Prompt + completion</div></div>' +
         '<div class="stat"><div class="label">Credits used</div><div class="value">' + fmt(u.total_credits_used) + '</div><div class="hint">1 credit = 1,000 tokens</div></div>' +
       "</div>" +
+      '<div id="adminNavBody"></div><div id="adminUsersBody" style="display:none"></div><div id="adminPaymentsBody" style="display:none"></div>' +
       (u.credits <= 0 ? '<div class="alert info show" id="buyCreditsPrompt"><b style="color:var(--text)">Buy credits to start.</b> Your balance is 0 — pick a pack below (from ₦150 for 10 credits) and pay by bank transfer or USDT before making API calls.</div>' : "") +
-      '<div id="paymentsBody"></div><div id="accountBody"></div><div id="adminUsersBody"></div><div id="adminPaymentsBody"></div>' +
+      '<div id="paymentsBody"></div><div id="accountBody"></div>' +
       '<div class="panel"><h2>Recent requests</h2><p class="panel-sub">Latest 20 requests. Prompt content is never stored.</p>' + table + "</div>";
     loadPayments();
     renderAccountCard();
@@ -2415,6 +2439,59 @@ document.getElementById("checkoutBackdrop").addEventListener("click", function(e
 });
 
 var adminUsersCache = [];
+var adminPaymentsCache = [];
+var adminOpenPanel = null; /* null = just the two buttons; "users" | "payments" */
+var adminPaymentsFilter = "waiting"; /* "waiting" | "all" */
+var adminConfirmed = false; /* true only after an admin API call succeeds */
+function adminWaitingCount(){
+  return adminPaymentsCache.filter(function(o){ return o.status === "pending" || o.status === "submitted"; }).length;
+}
+function renderAdminNav(){
+  var body = document.getElementById("adminNavBody");
+  if(!body) return;
+  if(!adminConfirmed){ body.innerHTML = ""; return; }
+  var totalUsers = Math.max((adminUsersTotals && adminUsersTotals.total_users) || 0, adminUsersCache.length);
+  var waiting = adminWaitingCount();
+  var bigBtn = function(key, title, count, desc){
+    var active = adminOpenPanel === key;
+    return '<button type="button" class="admin-big-btn' + (active ? " active" : "") +
+      '" data-admin-panel="' + key + '" aria-expanded="' + (active ? "true" : "false") + '">' +
+      '<span class="ab-title">' + title + '</span>' +
+      '<span class="ab-count">' + count + '</span>' +
+      '<span class="ab-desc">' + desc + "</span></button>";
+  };
+  body.innerHTML = '<div class="panel admin-panel" id="adminNavPanel">' +
+    '<div class="admin-head"><div><h2>Admin</h2>' +
+    '<p class="panel-sub">Tap one button to open it. Tap it again to close it.</p></div></div>' +
+    '<div class="admin-nav-grid">' +
+    bigBtn("users", "See users",
+      fmt(totalUsers) + (totalUsers === 1 ? " user" : " users"),
+      "Everyone who signed up. Ban, subscribe or delete accounts.") +
+    bigBtn("payments", "See submitted payments",
+      waiting > 0 ? fmt(waiting) + " waiting for your decision" : "Nothing waiting",
+      "Payments people submitted. Check the screenshot, then approve or reject.") +
+    "</div></div>";
+  body.querySelectorAll("[data-admin-panel]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      toggleAdminPanel(btn.getAttribute("data-admin-panel"));
+    });
+  });
+}
+function applyAdminPanelVisibility(){
+  var usersBody = document.getElementById("adminUsersBody");
+  var paymentsBody = document.getElementById("adminPaymentsBody");
+  if(usersBody) usersBody.style.display = adminOpenPanel === "users" ? "" : "none";
+  if(paymentsBody) paymentsBody.style.display = adminOpenPanel === "payments" ? "" : "none";
+}
+function toggleAdminPanel(which){
+  adminOpenPanel = adminOpenPanel === which ? null : which;
+  renderAdminNav();
+  applyAdminPanelVisibility();
+  if(adminOpenPanel){
+    var target = document.getElementById(adminOpenPanel === "users" ? "adminUsersBody" : "adminPaymentsBody");
+    if(target && target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
 var adminUsersTotals = { total_users: 0, paid_users: 0, free_users: 0, revenue_ngn: 0, total_credits_used: 0, total_api_requests: 0, total_api_keys: 0 };
 var adminUserFilter = "all";
 var adminUserSort = "newest";
@@ -2476,8 +2553,8 @@ function renderAdminUsers(totals){
     return '<button type="button" class="' + (adminUserFilter === key ? "active" : "") + '" data-user-filter="' + key + '">' + label + "</button>";
   };
   body.innerHTML = '<div class="panel admin-panel">' +
-    '<div class="admin-head"><div><h2>Admin — users</h2>' +
-    '<p class="panel-sub">Every account, what they bought, and what they used. Ban, subscribe, cancel or delete from each card.</p></div>' +
+    '<div class="admin-head"><div><h2>Users</h2>' +
+    '<p class="panel-sub">Everyone who signed up. Ban, subscribe or delete an account from its card.</p></div>' +
     '<span class="admin-count">' + fmt(users.length) + " of " + fmt(totals.total_users) + " shown</span></div>" +
     '<div class="admin-stats">' +
     adminStatCard("Total users", fmt(totals.total_users)) +
@@ -2554,14 +2631,37 @@ async function loadAdminPayments(){
   if(!body) return;
   try{
     var data = await api("/api/admin/payments");
+    adminPaymentsCache = data.orders || [];
+    adminConfirmed = true;
     try{
       var usersData = await api("/api/admin/users");
       adminUsersCache = usersData.users || [];
       renderAdminUsers(usersData.totals || { total_users: adminUsersCache.length, paid_users: 0, free_users: 0, revenue_ngn: 0, total_credits_used: 0, total_api_requests: 0, total_api_keys: 0 });
     }catch(e){ /* users panel optional */ }
-    var orders = data.orders || [];
-    var pendingCount = orders.filter(function(o){ return o.status === "pending" || o.status === "submitted"; }).length;
-    var cards = orders.map(function(o){
+    renderAdminPayments();
+    renderAdminNav();
+    applyAdminPanelVisibility();
+  }catch(e){
+    /* non-admin: no admin buttons, no admin panels, no error shown */
+    adminConfirmed = false;
+    adminOpenPanel = null;
+    adminPaymentsCache = [];
+    body.innerHTML = "";
+    var usersBody = document.getElementById("adminUsersBody");
+    if(usersBody) usersBody.innerHTML = "";
+    var navBody = document.getElementById("adminNavBody");
+    if(navBody) navBody.innerHTML = "";
+    applyAdminPanelVisibility();
+  }
+}
+function renderAdminPayments(){
+  var body = document.getElementById("adminPaymentsBody");
+  if(!body) return;
+  var pendingCount = adminWaitingCount();
+  var orders = adminPaymentsFilter === "all"
+    ? adminPaymentsCache
+    : adminPaymentsCache.filter(function(o){ return o.status === "pending" || o.status === "submitted"; });
+  var cards = orders.map(function(o){
       var actions = (o.status === "pending" || o.status === "submitted")
         ? '<div class="admin-actions"><button type="button" class="btn btn-primary btn-sm grow" data-approve="' + esc(o.id) + '">Approve — add credits</button>' +
           (o.proof_image ? '<button type="button" class="btn btn-ghost btn-sm" data-recheck="' + esc(o.id) + '">Re-check AI</button>' : "") +
@@ -2603,12 +2703,27 @@ async function loadAdminPayments(){
                      : '<p class="ai-detail">' + (o.proof_image ? "Tap the screenshot to view it full size." : (isUsdt ? "No screenshot uploaded — check the tx hash on-chain before approving." : "No screenshot uploaded — match the sender details against your bank alert.")) + "</p>") +
         "</div></div>" + actions + "</article>";
     }).join("");
-    body.innerHTML = '<div class="panel admin-panel">' +
-      '<div class="admin-head"><div><h2>Admin — payments</h2>' +
-      '<p class="panel-sub">Bank transfer (NGN) and USDT orders. AI checks each screenshot: bank — amount + recipient name auto-approves; USDT — exact amount + receiving wallet auto-approves. Rejected screenshots (AI mismatch/unreadable, or your Reject) are deleted. Use Re-check AI on a stuck order, or verify manually (bank alert / tx hash on-chain) and approve.</p></div>' +
-      '<span class="admin-count">' + fmt(pendingCount) + " awaiting decision</span></div>" +
-      (cards ? '<div class="admin-cards">' + cards + "</div>"
-             : '<div class="admin-empty"><b>No payment orders yet</b>When a user buys credits by bank transfer or USDT, their order appears here.</div>') + "</div>";
+  var payFilterBtn = function(key, label){
+    return '<button type="button" class="' + (adminPaymentsFilter === key ? "active" : "") +
+      '" data-pay-filter="' + key + '">' + label + "</button>";
+  };
+  body.innerHTML = '<div class="panel admin-panel">' +
+    '<div class="admin-head"><div><h2>Submitted payments</h2>' +
+    '<p class="panel-sub">AI checks each screenshot for you. Approve adds the credits; Reject deletes the screenshot.<br>' +
+    'Not sure? Tap Re-check AI, or check it yourself, then approve.</p></div>' +
+    '<span class="admin-count">' + fmt(pendingCount) + " waiting</span></div>" +
+    '<div class="admin-seg admin-pay-filter" role="group" aria-label="Filter payments">' +
+    payFilterBtn("waiting", "Waiting") + payFilterBtn("all", "All payments") + "</div>" +
+    (cards ? '<div class="admin-cards">' + cards + "</div>"
+           : adminPaymentsFilter === "waiting"
+             ? '<div class="admin-empty"><b>No submitted payments waiting</b>When someone pays and submits, it will show here.</div>'
+             : '<div class="admin-empty"><b>No payments yet</b>When someone buys credits, their payment will show here.</div>') + "</div>";
+  body.querySelectorAll("[data-pay-filter]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      adminPaymentsFilter = btn.getAttribute("data-pay-filter");
+      renderAdminPayments();
+    });
+  });
     body.querySelectorAll("[data-proof]").forEach(function(img){
       img.addEventListener("click", function(){ showProofImage(img.src); });
     });
@@ -2642,11 +2757,6 @@ async function loadAdminPayments(){
         }catch(e){ toast(friendlyError(e)); btn.disabled = false; }
       });
     });
-  }catch(e){
-    body.innerHTML = ""; // non-admin: hide section
-    var usersBody = document.getElementById("adminUsersBody");
-    if(usersBody) usersBody.innerHTML = "";
-  }
 }
 
 /* keys */
