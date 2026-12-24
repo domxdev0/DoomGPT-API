@@ -46,6 +46,18 @@ sign-up. Text-based AI only — no image or voice endpoints.
   (₦150 / ₦750 / ₦1,500 / ₦7,500 / ₦15,000 / ₦75,000 at
   NGN_PER_USD=1500) or by USDT worldwide
   (0.10 / 0.50 / 1 / 5 / 10 / 50 USDT — same USD price).
+- **Promo code (one week only)** — code `00875`, entered on the API
+  keys page (`#/keys`), grants **10 free credits once per account**
+  (`POST /api/promo/redeem`, signed-in + verified; balance only, not
+  marked Paid). Ends end of **Sunday 2026-12-27 Africa/Lagos**
+  (last valid instant `2026-12-27T22:59:59Z`); after that the panel
+  shows "This promo has ended." and redemption returns
+  `PROMO_EXPIRED`. Once-per-account is enforced server-side in D1
+  (`promo_redemptions`, primary key user + code; the claim row is the
+  lock, so double-submits can't grant twice). The code is a
+  server-side constant in `_worker.js` only — never in `index.html`.
+  Promo status (`active` / `redeemed`) rides on `GET /api/me` and
+  `GET /api/keys`.
 - **Limits** — 20 requests/minute per API key; max 50 messages; max
   32,000 message chars; `max_tokens` default 512, max 2,048;
   temperature 0–2 (accepted/validated; effect depends on the upstream

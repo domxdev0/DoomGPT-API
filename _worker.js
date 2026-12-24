@@ -33,6 +33,14 @@ const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60; // 30 days
 const PBKDF2_ITERATIONS = 100000;
 const MAX_BODY_BYTES = 128 * 1024;
 const STARTING_CREDITS = 0; // pay as you enter: no free signup credits
+// One-week promo (owner direction 2026-12-24): entering this code on the
+// API keys page grants PROMO_CREDITS once per account. The code lives
+// ONLY here, server-side — it must never appear in index.html or any
+// public response. Ends end of Sunday 2026-12-27 Africa/Lagos
+// (UTC+1), i.e. the last valid instant is 2026-12-27T22:59:59Z.
+const PROMO_CODE = "00875";
+const PROMO_CREDITS = 10;
+const PROMO_EXPIRES_AT_MS = Date.parse("2026-12-27T22:59:59Z");
 const MAX_ACTIVE_KEYS = 10;
 const KEY_PREFIX = "sk-doom-";
 const RATE_LIMIT_PER_MINUTE = 20;
@@ -322,6 +330,14 @@ function ensureSchema(db) {
         )`),
         db.prepare(`CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, created_at DESC)`),
         db.prepare(`CREATE INDEX IF NOT EXISTS idx_payment_orders_status ON payment_orders(status, created_at DESC)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS promo_redemptions (
+          id TEXT NOT NULL UNIQUE,
+          user_id TEXT NOT NULL REFERENCES users(id),
+          code TEXT NOT NULL,
+          credits_granted INTEGER NOT NULL,
+          redeemed_at INTEGER NOT NULL,
+          PRIMARY KEY (user_id, code)
+        )`),
       ]);
       // Migration for DBs created before proof/AI columns existed:
       // CREATE TABLE IF NOT EXISTS does not add columns to an existing table.
@@ -1758,6 +1774,7 @@ async function handleMe(request, env) {
           created_at: active.created_at,
           can_generate_key: await canGenerateKey(env.DB, active, env),
           email_verified: isEmailVerified(active, env),
+          promo: await promoStatus(env.DB, active.id, env),
         }
       : null,
   });
@@ -1775,6 +1792,103 @@ function publicKey(row) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Promo code: one-week, once-per-account free credits (see PROMO_* above).
+// env.PROMO_NOW_MS is a test-only clock override (same injection pattern
+// as EMAIL_FETCH / EMAIL_DNS_LOOKUP); it is never set in production.
+// ---------------------------------------------------------------------------
+
+function promoNow(env) {
+  const override = Number(env && env.PROMO_NOW_MS);
+  return Number.isFinite(override) && override > 0 ? override : Date.now();
+}
+
+// Public promo state for the keys page. Never includes the code itself.
+async function promoStatus(db, userId, env) {
+  const row = await db
+    .prepare("SELECT redeemed_at FROM promo_redemptions WHERE user_id = ? AND code = ?")
+    .bind(userId, PROMO_CODE)
+    .first();
+  return {
+    active: promoNow(env) <= PROMO_EXPIRES_AT_MS,
+    redeemed: !!row,
+    credits: PROMO_CREDITS,
+    ends_at: new Date(PROMO_EXPIRES_AT_MS).toISOString(),
+  };
+}
+
+// POST /api/promo/redeem {code} — signed-in, verified users (admin
+// included; banned accounts are rejected by requireUser). Grants
+// exactly PROMO_CREDITS once per account: the redemption row is the
+// lock, claimed with INSERT OR IGNORE under PRIMARY KEY (user_id,
+// code), and the balance update only fires when THIS request's claim
+// row (unique id) is the one in the table — a double-submit or race
+// can never grant twice. Balance only: the user is not marked Paid
+// and purchased/subscription credits are untouched.
+async function handleRedeemPromo(request, env) {
+  const db = env.DB;
+  const user = await requireVerifiedUser(request, env);
+  const body = await readJsonBody(request);
+  const code = typeof body.code === "string" ? body.code.trim() : "";
+  // Wrong guesses share the auth failure limiter (10 per 15 min per
+  // account + IP) so the short code can't be brute-forced.
+  const ipHash = await authIpHash(request);
+  const attemptKey = `promo:${user.id}`;
+  await checkAuthRateLimit(db, attemptKey, ipHash);
+  if (code !== PROMO_CODE) {
+    await recordAuthFailure(db, attemptKey, ipHash);
+    throw new HttpError(
+      400,
+      "That promo code is not valid. Check the code and try again.",
+      "PROMO_INVALID"
+    );
+  }
+  const now = promoNow(env);
+  if (now > PROMO_EXPIRES_AT_MS) {
+    throw new HttpError(
+      400,
+      "This promo has ended. The code was only valid until Sunday, Dec 27.",
+      "PROMO_EXPIRED",
+      { promo: await promoStatus(db, user.id, env) }
+    );
+  }
+  const claimId = crypto.randomUUID();
+  const results = await db.batch([
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO promo_redemptions
+           (id, user_id, code, credits_granted, redeemed_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .bind(claimId, user.id, PROMO_CODE, PROMO_CREDITS, now),
+    db
+      .prepare(
+        `UPDATE users SET credits = credits + ? WHERE id = ?
+         AND EXISTS (SELECT 1 FROM promo_redemptions
+                     WHERE id = ? AND user_id = ? AND code = ?)`
+      )
+      .bind(PROMO_CREDITS, user.id, claimId, user.id, PROMO_CODE),
+  ]);
+  const granted = !!(results && results[1] && results[1].meta && results[1].meta.changes === 1);
+  const row = await db.prepare("SELECT credits FROM users WHERE id = ?").bind(user.id).first();
+  const credits = row ? row.credits : user.credits;
+  if (!granted) {
+    throw new HttpError(
+      409,
+      "You have already used this promo code. It can only be used once per account.",
+      "PROMO_ALREADY_REDEEMED",
+      { credits, promo: await promoStatus(db, user.id, env) }
+    );
+  }
+  await clearAuthFailures(db, attemptKey, ipHash);
+  return jsonResponse(200, {
+    ok: true,
+    credits_granted: PROMO_CREDITS,
+    credits,
+    promo: await promoStatus(db, user.id, env),
+  });
+}
+
 async function handleListKeys(request, env) {
   const user = await requireVerifiedUser(request, env);
   const { results } = await env.DB
@@ -1784,7 +1898,10 @@ async function handleListKeys(request, env) {
     )
     .bind(user.id)
     .all();
-  return jsonResponse(200, { keys: results.map(publicKey) });
+  return jsonResponse(200, {
+    keys: results.map(publicKey),
+    promo: await promoStatus(env.DB, user.id, env),
+  });
 }
 
 async function handleCreateKey(request, env) {
@@ -3083,6 +3200,7 @@ async function handleAdminDeleteUser(request, env, userId) {
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM email_codes WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM email_sends WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM promo_redemptions WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ]);
   return jsonResponse(200, { ok: true, deleted: true, email: row.email });
@@ -3265,6 +3383,7 @@ const API_ROUTES = [
   { method: "POST", pattern: /^\/api\/auth\/logout$/, handler: handleLogout, needsDb: false },
   { method: "GET", pattern: /^\/api\/me$/, handler: handleMe, needsDb: true },
   { method: "GET", pattern: /^\/api\/keys$/, handler: handleListKeys, needsDb: true },
+  { method: "POST", pattern: /^\/api\/promo\/redeem$/, handler: handleRedeemPromo, needsDb: true },
   { method: "POST", pattern: /^\/api\/keys$/, handler: handleCreateKey, needsDb: true },
   {
     method: "DELETE",

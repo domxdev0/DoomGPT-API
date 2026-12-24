@@ -266,6 +266,11 @@ textarea.input{resize:vertical;min-height:100px;line-height:1.6}
 .alert.error{color:#ffc9c9;background:rgba(229,9,20,.12);border:1px solid rgba(255,59,59,.55)}
 .alert.warn{color:#ffd9a0;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.4)}
 .alert.info{color:var(--body);background:rgba(255,255,255,.04);border:1px solid var(--border2)}
+.alert.success{color:#a7f3d0;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.45)}
+.promo-panel{border-color:rgba(229,9,20,.55)}
+.promo-panel .input{font-size:16px;min-height:52px;letter-spacing:.14em}
+.promo-panel .btn{min-height:52px}
+.promo-panel .alert.success,.promo-panel .alert.info{margin-bottom:0}
 
 /* playground */
 .pg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
@@ -1290,6 +1295,7 @@ async function api(path, opts){
     var msg = (data && (data.error && data.error.message || data.error)) || ("Request failed (" + res.status + ").");
     var err = new Error(typeof msg === "string" ? msg : "Request failed (" + res.status + ").");
     err.status = res.status; err.code = data && (data.code || (data.error && data.error.code));
+    err.data = data;
     if(data && data.retry_after_seconds) err.retry_after_seconds = data.retry_after_seconds;
     throw err;
   }
@@ -1298,7 +1304,8 @@ async function api(path, opts){
 function friendlyError(e){
   if(e && e.code && ["INVALID_CODE","BAD_RESET_CODE","CODE_EXPIRED","SAME_PASSWORD","INVALID_PASSWORD",
       "CODE_ATTEMPTS_EXCEEDED","RESEND_TOO_SOON","SIGNUP_RATE_LIMITED","RATE_LIMITED",
-      "DISPOSABLE_EMAIL","INVALID_EMAIL_DOMAIN","EMAIL_NOT_VERIFIED"].indexOf(e.code) >= 0)
+      "DISPOSABLE_EMAIL","INVALID_EMAIL_DOMAIN","EMAIL_NOT_VERIFIED",
+      "PROMO_INVALID","PROMO_EXPIRED","PROMO_ALREADY_REDEEMED"].indexOf(e.code) >= 0)
     return e.message;
   if(e && e.status === 401) return "Your session has expired. Please log in again.";
   if(e && e.status === 402) return "You're out of credits. Buy more credits by bank transfer or USDT in your console.";
@@ -2883,11 +2890,13 @@ async function renderKeys(firstKeyPrompt){
     (firstKeyPrompt && canGen
       ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard.</b> Generate your first API key below — it\'s free. You need credits to make API calls, so buy a pack in your console before your first call; with 0 credits the API returns insufficient credits.</div>'
       : "") +
+    (canGen ? '<div id="promoPanelWrap"></div>' : "") +
     createPanel +
     '<div class="panel"><h2>Your keys</h2><p class="panel-sub">Only the last 4 characters are shown here — full secrets are never stored.</p>' +
     '<div id="keysBody"><p style="color:var(--muted)">Loading keys…</p></div></div>' +
     "</div>" + footerHTML();
 
+  if(canGen) renderPromoPanel(state.user.promo || null);
   var keyForm = document.getElementById("keyForm");
   if(keyForm) keyForm.addEventListener("submit", async function(ev){
     ev.preventDefault();
@@ -2909,11 +2918,85 @@ async function renderKeys(firstKeyPrompt){
   });
   await loadKeys();
 }
+/* promo code panel (keys page): the code itself is never on the site —
+   users type the code they were given; the server checks it. Status
+   (active / redeemed / ended) comes from /api/me and /api/keys. */
+var promoSuccessMsg = null;
+function renderPromoPanel(status){
+  var wrap = document.getElementById("promoPanelWrap");
+  if(!wrap) return;
+  var head = '<div class="panel promo-panel"><h2>This week only — 10 free credits</h2>' +
+    '<p class="panel-sub">Enter the promo code to get 10 free credits. One use per account. Ends Sunday, Dec 27.</p>';
+  if(!status){
+    wrap.innerHTML = head + '<p style="color:var(--muted)">Loading…</p></div>';
+    return;
+  }
+  if(status.redeemed){
+    wrap.innerHTML = head +
+      '<div class="alert success show" role="status">' +
+      esc(promoSuccessMsg || "You've already used this promo code — 10 free credits were added to your account. One use per account.") +
+      "</div></div>";
+    return;
+  }
+  if(!status.active){
+    wrap.innerHTML =
+      '<div class="panel promo-panel"><h2>10 free credits promo</h2>' +
+      '<p class="panel-sub">Enter the promo code to get 10 free credits. One use per account. Ends Sunday, Dec 27.</p>' +
+      '<div class="alert info show" role="status">This promo has ended.</div></div>';
+    return;
+  }
+  wrap.innerHTML = head +
+    '<div class="alert error" id="promoError" role="alert"></div>' +
+    '<form class="form-row" id="promoForm"><div class="field"><label for="promoCodeInput">Promo code</label>' +
+    '<input class="input mono" id="promoCodeInput" type="text" inputmode="numeric" pattern="[0-9]*" ' +
+    'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" ' +
+    'maxlength="32" placeholder="Enter promo code"></div>' +
+    '<button type="submit" class="btn btn-primary" id="promoRedeemBtn">Redeem code</button></form></div>';
+  document.getElementById("promoForm").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var btn = document.getElementById("promoRedeemBtn");
+    var input = document.getElementById("promoCodeInput");
+    var errBox = document.getElementById("promoError");
+    var code = input.value.trim();
+    errBox.classList.remove("show");
+    if(!code){
+      errBox.textContent = "Enter the promo code first.";
+      errBox.classList.add("show"); input.focus(); return;
+    }
+    btn.disabled = true; input.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Redeeming…';
+    try{
+      var data = await api("/api/promo/redeem", { method: "POST", body: { code: code } });
+      if(typeof data.credits === "number") updateCredits(data.credits);
+      if(state.user && data.promo) state.user.promo = data.promo;
+      promoSuccessMsg = "+" + fmt(data.credits_granted || 10) +
+        " credits added. Your balance is now " + fmt(data.credits) + ".";
+      renderPromoPanel(data.promo || { active: true, redeemed: true });
+      toast(promoSuccessMsg);
+    }catch(e){
+      var payload = e && e.data ? e.data : null;
+      if(payload && typeof payload.credits === "number") updateCredits(payload.credits);
+      if(payload && payload.promo){
+        if(state.user) state.user.promo = payload.promo;
+        renderPromoPanel(payload.promo);
+        return;
+      }
+      errBox.textContent = friendlyError(e);
+      errBox.classList.add("show");
+      btn.disabled = false; input.disabled = false;
+      btn.textContent = "Redeem code";
+    }
+  });
+}
 async function loadKeys(){
   var body = document.getElementById("keysBody");
   if(!body) return;
   try{
     var data = await api("/api/keys");
+    if(data.promo){
+      if(state.user) state.user.promo = data.promo;
+      renderPromoPanel(data.promo);
+    }
     var keys = data.keys || [];
     if(!keys.length){
       body.innerHTML = '<div class="empty"><div class="empty-mark">sk-</div><h3>No API keys yet</h3>' +
