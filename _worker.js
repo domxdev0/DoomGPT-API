@@ -731,19 +731,13 @@ async function checkEmailCode(db, userId, purpose, presented) {
   return "invalid";
 }
 
-// API keys are for paid accounts only: an approved payment, an active
-// subscription, or a positive credit balance (e.g. admin-granted) counts
-// as paid. The admin account is exempt so the owner can always test.
+// Generating an API key is free for any signed-in, email-verified
+// account — no payment or credit balance required (owner direction
+// 2026-12-24, reversing the 2026-12-20 pay-first key gate). Credits
+// gate API *calls* instead: runCompletion returns 402
+// insufficient_credits at a 0 balance until the user buys a pack.
 async function canGenerateKey(db, user, env) {
-  if (!user) return false;
-  if (isAdminUser(user, env)) return true;
-  if ((user.credits || 0) > 0) return true;
-  if (user.subscription_status === "active") return true;
-  const row = await db
-    .prepare("SELECT id FROM payment_orders WHERE user_id = ? AND status = 'approved' LIMIT 1")
-    .bind(user.id)
-    .first();
-  return !!row;
+  return isEmailVerified(user, env);
 }
 
 // ---------------------------------------------------------------------------
@@ -792,8 +786,9 @@ async function clearAuthFailures(db, email, ipHash) {
 }
 
 // ---------------------------------------------------------------------------
-// Anti-fake-email signup protections. Pay-first already blocks API use
-// without payment; these stop throwaway accounts being created at all:
+// Anti-fake-email signup protections. Credits already block API use
+// without payment (keys themselves are free to generate); these stop
+// throwaway accounts being created at all:
 // disposable-domain blocklist, typo-domain suggestions, an MX/A DNS
 // check (fail-open on lookup errors), Gmail canonical dedupe, and a
 // per-IP signup rate limit.
@@ -1480,7 +1475,7 @@ async function handleSignup(request, env) {
     {
       user: {
         id, email, credits: STARTING_CREDITS,
-        can_generate_key: isAdminUser({ email }, env),
+        can_generate_key: !needsVerification,
         email_verified: !needsVerification,
       },
       needs_verification: needsVerification,
@@ -1795,9 +1790,8 @@ async function handleListKeys(request, env) {
 async function handleCreateKey(request, env) {
   const db = env.DB;
   const user = await requireVerifiedUser(request, env);
-  if (!(await canGenerateKey(db, user, env))) {
-    throw new HttpError(403, "Buy credits before generating an API key.", "PAYMENT_REQUIRED");
-  }
+  // Free to generate: no payment/credit check here. A 0-credit key
+  // simply gets 402 insufficient_credits when it calls the API.
   const body = await readJsonBody(request);
   let name = "API key";
   if (body.name !== undefined) {

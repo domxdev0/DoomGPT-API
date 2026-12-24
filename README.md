@@ -37,7 +37,7 @@ sign-up. Text-based AI only — no image or voice endpoints.
     stay JSON and credits charge once, only on success.
   - `GET /v1/models` — `doomgpt-1`, `doomgpt-1-mini`.
   - `GET /v1/usage` — credits remaining + totals for the key's account.
-- **Credits** — new accounts start at 0 credits (pay as you enter — buy a pack before first API call); 1 credit = 1,000 total tokens,
+- **Credits** — new accounts start at 0 credits and can generate an API key for free, but API calls need credits (402 `insufficient_credits` at 0 — buy a pack before first API call); 1 credit = 1,000 total tokens,
   minimum 1 credit per successful request; charged only on success
   (upstream failure/timeout = no charge); balance never negative;
   402 when out of credits. Paid pricing: $0.01/credit

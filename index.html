@@ -1559,7 +1559,7 @@ function guideHTML(){
     /* Step 1 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">1</div><div>' +
       '<h3>Sign up</h3>' +
-      '<p>Create an account with your email and a password, then <b>buy credits</b> in your console — packs start at ₦150 / 0.10 USDT for 10 credits, paid by bank transfer (Nigeria) or USDT (worldwide). API calls need a credit balance, so top up before your first call. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. If you forget your password, reset it with a 6-digit code sent to your email, or change it anytime from your profile menu.</p>' +
+      '<p>Create an account with your email and a password. Generating your API key is <b>free</b> — you only need <b>credits to make API calls</b>, so buy a pack in your console before your first call (packs start at ₦150 / 0.10 USDT for 10 credits, paid by bank transfer (Nigeria) or USDT (worldwide)). With 0 credits the API returns <code>insufficient_credits</code>. Use a real email address (temporary emails are blocked) — we email you a 6-digit code to verify it. If you forget your password, reset it with a 6-digit code sent to your email, or change it anytime from your profile menu.</p>' +
       '<div class="guide-actions">' +
         (state.user
           ? '<a class="btn btn-primary" href="#/console">Open your console</a>'
@@ -1570,7 +1570,7 @@ function guideHTML(){
     /* Step 2 */
     '<div class="guide-step"><div class="guide-step-head"><div class="step-num">2</div><div>' +
       '<h3>Generate your API key</h3>' +
-      '<p>After signing up, open <b>API keys</b> in the console and click <b>Generate key</b>. Your key looks like <code>sk-doom-…</code>.</p>' +
+      '<p>After signing up, open <b>API keys</b> in the console and click <b>Generate key</b> — generating a key is free, even with 0 credits. Your key looks like <code>sk-doom-…</code>.</p>' +
       '<ul>' +
         '<li><b>Copy it immediately</b> — for security, the full key is shown only once. If you lose it, revoke it and generate a new one.</li>' +
         '<li><b>Keep it secret</b> like a password. Never share it, commit it to GitHub, or paste it into public code.</li>' +
@@ -1696,8 +1696,8 @@ function landingHTML(){
   '<section class="block alt" id="how"><div class="wrap">' +
     '<p class="kicker">How it works</p><h2>From sign-up to first response in three steps</h2>' +
     '<div class="cards cards-3">' +
-      '<div class="card"><div class="step-num">1</div><h3>Sign up</h3><p>Create an account with your email and password, then buy credits — packs start at ₦150 for 10 credits.</p></div>' +
-      '<div class="card"><div class="step-num">2</div><h3>Generate a key</h3><p>Create an API key in the console. It looks like <code>sk-doom-…</code> and is shown once, so store it like a password.</p></div>' +
+      '<div class="card"><div class="step-num">1</div><h3>Sign up</h3><p>Create an account with your email and password. New accounts start at 0 credits — buy a pack before your first API call, from ₦150 for 10 credits.</p></div>' +
+      '<div class="card"><div class="step-num">2</div><h3>Generate a key</h3><p>Create an API key in the console for free — no credits needed to generate one. It looks like <code>sk-doom-…</code> and is shown once, so store it like a password.</p></div>' +
       '<div class="card"><div class="step-num">3</div><h3>Call the API</h3><p>POST to <code>/v1/chat/completions</code> with your key as a Bearer token. If you know the OpenAI format, you already know ours.</p></div>' +
     "</div></div></section>" +
 
@@ -1764,7 +1764,7 @@ function landingHTML(){
   "</div></section>" +
   '<section class="block"><div class="wrap"><div class="cta-band">' +
     "<h2>Build something with text AI today</h2>" +
-    "<p>Sign up, buy credits, grab your key, and make your first call.</p>" +
+    "<p>Sign up, generate your key for free, buy credits, and make your first call.</p>" +
     (state.user
       ? '<a class="btn btn-primary btn-lg" href="#/playground">Try the playground</a>'
       : '<button type="button" class="btn btn-primary btn-lg" id="ctaSignupBtn">Sign up to get started</button>') +
@@ -1831,7 +1831,7 @@ function loadingHTML(title){
 async function renderConsole(){
   if(!state.user){
     app.innerHTML = guestGateHTML("Your console is waiting",
-      "Sign up to buy credits, see your balance and usage, and generate your first API key. New accounts start at 0 credits — buy a pack to begin.");
+      "Sign up to generate your first API key for free, buy credits, and see your balance and usage. New accounts start at 0 credits — buy a pack before your first API call.");
     bindGuestGate(); return;
   }
   app.innerHTML = '<div class="wrap page">' + subnavHTML("/console") +
@@ -2653,25 +2653,24 @@ async function loadAdminPayments(){
 async function renderKeys(firstKeyPrompt){
   if(!state.user){
     app.innerHTML = guestGateHTML("Generate your API key",
-      "Sign up, buy credits, then create a key and start calling doomgpt-1 from your app in minutes.");
+      "Sign up and generate your API key for free, then buy credits to start calling doomgpt-1 from your app in minutes.");
     bindGuestGate(); return;
   }
-  var canGen = state.user.can_generate_key === true ||
-    (state.user.can_generate_key === undefined && state.user.credits > 0);
+  var canGen = state.user.can_generate_key !== false &&
+    state.user.email_verified !== false;
   var createPanel = canGen
     ? '<div class="panel"><h2>Create a new key</h2><p class="panel-sub">Name it after the app or environment that will use it, e.g. “production” or “my-chatbot”.</p>' +
       '<div class="alert error" id="keyError" role="alert"></div>' +
       '<form class="form-row" id="keyForm"><div class="field"><label for="keyNameInput">Key name</label>' +
       '<input class="input" id="keyNameInput" type="text" maxlength="60" placeholder="e.g. production" autocomplete="off"></div>' +
       '<button type="submit" class="btn btn-primary" id="generateKeyBtn">Generate key</button></form>' +
-      '<p class="hint" style="color:var(--muted);font-size:13.5px;margin-top:14px">The full secret (<span class="mono">sk-doom-…</span>) is shown once. Maximum 10 active keys per account.</p></div>'
-    : '<div class="panel" id="buyCreditsFirst"><h2>Buy credits before generating an API key</h2>' +
-      '<p class="panel-sub">API keys are available after your first payment. Buy a credit pack by bank transfer or USDT, then come back here to generate your key.</p>' +
-      '<a class="btn btn-primary" href="#/console">Buy credits</a></div>';
+      '<p class="hint" style="color:var(--muted);font-size:13.5px;margin-top:14px">Generating a key is free. The full secret (<span class="mono">sk-doom-…</span>) is shown once. Maximum 10 active keys per account. You need credits to make API calls — with 0 credits the API returns <span class="mono">insufficient_credits</span> until you buy a pack.</p></div>'
+    : '<div class="panel" id="verifyFirst"><h2>Verify your email first</h2>' +
+      '<p class="panel-sub">Enter the 6-digit code we sent you, then you can generate your API key for free. Credits are only needed to make API calls.</p></div>';
   app.innerHTML = '<div class="wrap page">' + subnavHTML("/keys") +
     '<div class="page-head"><div><h1>API keys</h1><p class="sub">Keys authenticate your app with a Bearer token. You can have up to 10 active keys.</p></div></div>' +
     (firstKeyPrompt && canGen
-      ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard.</b> Buy credits in your console, then generate your first API key below to make your first call.</div>'
+      ? '<div class="alert info show" id="firstKeyPrompt"><b style="color:var(--text)">Welcome aboard.</b> Generate your first API key below — it\'s free. You need credits to make API calls, so buy a pack in your console before your first call; with 0 credits the API returns insufficient credits.</div>'
       : "") +
     createPanel +
     '<div class="panel"><h2>Your keys</h2><p class="panel-sub">Only the last 4 characters are shown here — full secrets are never stored.</p>' +
@@ -2692,12 +2691,6 @@ async function renderKeys(firstKeyPrompt){
       showSecret(data.secret);
       await loadKeys();
     }catch(e){
-      if(e && e.code === "PAYMENT_REQUIRED"){
-        state.user.can_generate_key = false;
-        toast("Buy credits before generating an API key.");
-        renderKeys(false);
-        return;
-      }
       errBox.textContent = friendlyError(e); errBox.classList.add("show");
     }finally{
       btn.disabled = false; btn.textContent = "Generate key";
@@ -2712,11 +2705,8 @@ async function loadKeys(){
     var data = await api("/api/keys");
     var keys = data.keys || [];
     if(!keys.length){
-      var unpaid = state.user && state.user.can_generate_key === false;
       body.innerHTML = '<div class="empty"><div class="empty-mark">sk-</div><h3>No API keys yet</h3>' +
-        (unpaid
-          ? '<p>Buy credits first — then you can generate your first key here.</p><a class="btn btn-primary" href="#/console">Buy credits</a></div>'
-          : "<p>Generate your first key above. You'll see the full secret once — copy it into your app's environment variables.</p></div>");
+        "<p>Generate your first key above — it's free. You'll see the full secret once — copy it into your app's environment variables. Buy credits before your first API call.</p></div>";
       return;
     }
     var rows = keys.map(function(k){
@@ -2951,7 +2941,7 @@ function renderDocs(){
       '<div class="docs-main">' +
 
       '<h2 id="doc-quickstart">Quickstart</h2>' +
-      "<p>1. Sign up and generate an API key in the console. 2. Send a POST request with your key as a Bearer token. 3. Read the reply from <code>choices[0].message.content</code>. Your base URL is this site's origin:</p>" +
+      "<p>1. Sign up and generate an API key in the console — generating a key is free; buy credits before making API calls (with 0 credits you get <code>402 insufficient_credits</code>). 2. Send a POST request with your key as a Bearer token. 3. Read the reply from <code>choices[0].message.content</code>. Your base URL is this site's origin:</p>" +
       '<div class="endpoint"><span class="method get">BASE</span><span>' + esc(base) + "</span></div>" +
       '<pre class="code">' + esc(
 'curl ' + base + '/v1/chat/completions \\\n' +
@@ -3070,7 +3060,7 @@ function renderDocs(){
       "<li><b style=\"color:var(--text)\">Latency:</b> responses typically take a few seconds, and longer prompts take longer. Set a generous client timeout (30s+) and show your users a loading state.</li>" +
       "<li><b style=\"color:var(--text)\">Privacy:</b> we log model, status, latency, and token counts for your usage page — never your prompt or completion content.</li>" +
       "</ul>" +
-      '<div class="panel" style="margin-top:36px"><h2>Ready to build?</h2><p class="panel-sub">Buy credits, generate a key, and make your first call.</p>' +
+      '<div class="panel" style="margin-top:36px"><h2>Ready to build?</h2><p class="panel-sub">Generate a key for free, buy credits, and make your first call.</p>' +
       (state.user ? '<a class="btn btn-primary" href="#/keys">Generate an API key</a>'
                   : '<button type="button" class="btn btn-primary" data-open-auth="signup">Sign up to get started</button>') +
       "</div>" +
@@ -3339,7 +3329,7 @@ document.getElementById("authForm").addEventListener("submit", async function(ev
     } else if(authMode === "signup"){
       if(location.hash === "#/console"){ render(); }
       else { location.hash = "#/console"; }
-      toast("Account created — buy credits to start.");
+      toast("Account created — generate your key for free, then buy credits to make API calls.");
     } else if(authMode === "reset-email"){
       toast("Password reset. Welcome back.");
       if(location.hash === "#/console"){ render(); }
